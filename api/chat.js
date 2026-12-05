@@ -18,31 +18,58 @@ module.exports = async function handler(req, res) {
     return res.status(405).json({ error: 'Method not allowed' });
   }
 
-  try {
-    const body = typeof req.body === 'string' ? JSON.parse(req.body) : (req.body || {});
-    const messages = body.messages || [];
-    const model = body.model || 'llama-3.3-70b-versatile';
-
-    const response = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+  async function askGroq(modelName, messages) {
+    const r = await fetch('https://api.groq.com/openai/v1/chat/completions', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
         'Authorization': `Bearer ${apiKey}`
       },
       body: JSON.stringify({
-        model,
+        model: modelName,
         messages,
         temperature: 0.5,
         max_tokens: 600
       })
     });
+    const d = await r.json();
+    return { ok: r.ok, status: r.status, data: d };
+  }
 
-    const data = await response.json();
-    if (!response.ok) {
-      return res.status(response.status).json({ error: data.error?.message || 'Ошибка Groq API' });
+  try {
+    const body = typeof req.body === 'string' ? JSON.parse(req.body) : (req.body || {});
+    const messages = body.messages || [];
+    let model = body.model || 'qwen/qwen3-32b';
+
+    let result = await askGroq(model, messages);
+
+    // Если модель устарела или недоступна — автоматически берём актуальную модель из аккаунта Groq
+    const errMsg = String(result.data?.error?.message || '');
+    if (!result.ok && /does not exist|decommissioned|not found|access/i.test(errMsg)) {
+      const modelsRes = await fetch('https://api.groq.com/openai/v1/models', {
+        headers: { 'Authorization': `Bearer ${apiKey}` }
+      });
+      const modelsData = await modelsRes.json();
+      const list = (modelsData.data || [])
+        .map(m => m.id)
+        .filter(id => !/whisper|guard|tts|embed|vision|orpheus/i.test(id));
+
+      const preferred =
+        list.find(id => /qwen/i.test(id)) ||
+        list.find(id => /gpt-oss-120b/i.test(id)) ||
+        list.find(id => /llama.*70b|llama-4/i.test(id)) ||
+        list[0];
+
+      if (preferred) {
+        result = await askGroq(preferred, messages);
+      }
     }
 
-    return res.status(200).json(data);
+    if (!result.ok) {
+      return res.status(result.status).json({ error: result.data?.error?.message || 'Ошибка Groq API' });
+    }
+
+    return res.status(200).json(result.data);
   } catch (err) {
     return res.status(500).json({ error: err.message || 'Внутренняя ошибка сервера' });
   }
