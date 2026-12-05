@@ -8,7 +8,6 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
   <script src="https://cdn.tailwindcss.com"></script>
-  <!-- Библиотеки для чтения .docx и .pdf в браузере -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.8.0/mammoth.browser.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
   <script>
@@ -46,9 +45,7 @@
       --khr-ease: cubic-bezier(0.16, 1, 0.3, 1);
     }
 
-    * {
-      box-sizing: border-box;
-    }
+    * { box-sizing: border-box; }
 
     html, body {
       margin: 0;
@@ -138,14 +135,8 @@
       50% { opacity: 1; transform: translateY(-3px); }
     }
 
-    .khr-anim-rise {
-      animation: khrRise 620ms var(--khr-ease) both;
-    }
-
-    .khr-anim-rule {
-      transform-origin: center;
-      animation: khrRule 850ms 180ms var(--khr-ease) both;
-    }
+    .khr-anim-rise { animation: khrRise 620ms var(--khr-ease) both; }
+    .khr-anim-rule { transform-origin: center; animation: khrRule 850ms 180ms var(--khr-ease) both; }
 
     .khr-typing i {
       display: block;
@@ -155,24 +146,13 @@
       background: #818cf8;
       animation: khrBlink 1100ms ease-in-out infinite;
     }
-
     .khr-typing i:nth-child(2) { animation-delay: 160ms; }
     .khr-typing i:nth-child(3) { animation-delay: 320ms; }
 
-    .khr-scroll::-webkit-scrollbar {
-      width: 6px;
-      height: 6px;
-    }
-    .khr-scroll::-webkit-scrollbar-track {
-      background: transparent;
-    }
-    .khr-scroll::-webkit-scrollbar-thumb {
-      background: rgba(255, 255, 255, 0.16);
-      border-radius: 999px;
-    }
-    .khr-scroll::-webkit-scrollbar-thumb:hover {
-      background: rgba(255, 255, 255, 0.28);
-    }
+    .khr-scroll::-webkit-scrollbar { width: 6px; height: 6px; }
+    .khr-scroll::-webkit-scrollbar-track { background: transparent; }
+    .khr-scroll::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.16); border-radius: 999px; }
+    .khr-scroll::-webkit-scrollbar-thumb:hover { background: rgba(255, 255, 255, 0.28); }
 
     .khr-check {
       appearance: none;
@@ -206,13 +186,8 @@
       transform: rotate(45deg) translate(-0.5px, -0.5px);
     }
 
-    #kb-graph-canvas {
-      touch-action: none;
-      cursor: grab;
-    }
-    #kb-graph-canvas:active {
-      cursor: grabbing;
-    }
+    #kb-graph-canvas { touch-action: none; cursor: grab; }
+    #kb-graph-canvas:active { cursor: grabbing; }
   </style>
 </head>
 <body class="relative min-h-screen flex flex-col">
@@ -228,7 +203,6 @@
   <!-- Верхняя панель навигации -->
   <header class="sticky top-0 z-30 border-b border-white/10 bg-[#131416]/85 backdrop-blur-xl">
     <div class="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
-      <!-- Логотип -->
       <button type="button" data-nav="chat" class="flex items-center gap-2.5 text-left group focus:outline-none">
         <div class="w-8 h-8 rounded-xl bg-indigo-500/15 border border-indigo-400/30 flex items-center justify-center group-hover:border-indigo-400/60 transition">
           <svg class="w-4 h-4 text-indigo-300" viewBox="0 0 24 24" fill="none">
@@ -240,7 +214,6 @@
         <span class="hidden sm:inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-medium bg-indigo-500/15 border border-indigo-400/25 text-indigo-200">MVP</span>
       </button>
 
-      <!-- Навигационные вкладки (Десктоп) -->
       <nav aria-label="Разделы платформы" class="hidden md:flex items-center gap-1.5 p-1 rounded-2xl bg-white/[0.03] border border-white/10">
         <button type="button" data-nav="chat" class="khr-tab-btn px-3.5 py-1.5 rounded-xl text-sm font-medium transition flex items-center gap-2">
           <span>Чат</span>
@@ -256,7 +229,6 @@
         </button>
       </nav>
 
-      <!-- Статус ИИ и Настройки -->
       <div class="flex items-center gap-2">
         <button type="button" id="btn-status-pill" class="px-3 py-1.5 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] border border-white/10 transition flex items-center gap-2 text-xs sm:text-sm text-khrSoft" title="Статус подключения нейросети">
           <span id="status-dot" class="w-2 h-2 rounded-full bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.7)]"></span>
@@ -272,7 +244,6 @@
       </div>
     </div>
 
-    <!-- Мобильная панель вкладок -->
     <div class="md:hidden border-t border-white/10 px-3 py-2 flex items-center justify-between gap-1 bg-[#131416]/95">
       <button type="button" data-nav="chat" class="khr-tab-btn flex-1 py-1.5 px-2 rounded-xl text-xs font-medium text-center transition flex items-center justify-center gap-1.5">
         <span>Чат</span>
@@ -289,27 +260,23 @@
     </div>
   </header>
 
-  <!-- Основной контент -->
   <main class="relative z-10 flex-1 flex flex-col">
 
     <!-- ==================== ВКЛАДКА 1: ЧАТ ==================== -->
     <section id="view-chat" class="flex-1 flex flex-col items-center justify-start px-4 sm:px-6 pt-10 sm:pt-16 pb-12">
       <div id="chat-shell" class="w-full max-w-[740px] flex flex-col items-center gap-7 sm:gap-9 transition-all">
 
-        <!-- Фирменный заголовок -->
         <header id="chat-hero-brand" class="flex flex-col items-center gap-4 khr-anim-rise">
           <h1 id="chat-hero-title" class="m-0 font-semibold text-center text-khrInk tracking-[-0.035em] leading-[1.04] transition-all duration-500 text-4xl sm:text-6xl">
             Хранитель
           </h1>
           <span id="chat-hero-rule" class="block w-14 h-[1px] bg-white/25 khr-anim-rule transition-all duration-500" aria-hidden="true"></span>
           <p id="chat-hero-sub" class="text-center text-sm sm:text-base text-khrMuted max-w-md leading-relaxed">
-            Персональная ИИ-память: сбрасывайте заметки, конспекты и файлы — система свяжет знания и превратит цели в пошаговые квесты.
+            Персональная ИИ-память: сбрасывайте заметки, конспекты и файлы — система свяжет знания, задаст нужные вопросы и превратит цели в подробные пошаговые квесты.
           </p>
         </header>
 
-        <!-- Поле ввода (Composer) с Drag & Drop -->
         <div id="chat-composer" class="khr-composer w-full p-2.5 sm:p-3 khr-anim-rise" style="animation-delay: 100ms;">
-          <!-- Чипы прикреплённых файлов -->
           <ul id="chat-chips" class="flex flex-wrap gap-2 mb-2.5 px-1 list-none" hidden></ul>
 
           <div class="flex items-end gap-2">
@@ -330,7 +297,6 @@
           <input id="chat-file-input" type="file" multiple class="hidden" accept=".txt,.md,.csv,.json,.log,.docx,.pdf,.py,.js,.html">
         </div>
 
-        <!-- 3 быстрые карточки-подсказки -->
         <div id="chat-prompts" class="w-full grid grid-cols-1 sm:grid-cols-3 gap-2.5 khr-anim-rise" style="animation-delay: 180ms;">
           <button type="button" data-prompt="Учёба: Подготовиться к защите стартапа и экзамену по ИИ" class="p-3.5 rounded-2xl khr-glass khr-glass-hover text-left flex flex-col gap-1.5">
             <span class="text-[11px] font-medium uppercase tracking-wider text-indigo-300">Учёба</span>
@@ -346,12 +312,10 @@
           </button>
         </div>
 
-        <!-- Лента диалога -->
-        <div id="chat-thread" role="log" aria-live="polite" class="w-full flex flex-col gap-4 max-h-[56vh] overflow-y-auto overscroll-contain pr-1 khr-scroll" hidden></div>
+        <div id="chat-thread" role="log" aria-live="polite" class="w-full flex flex-col gap-4 max-h-[58vh] overflow-y-auto overscroll-contain pr-1 khr-scroll" hidden></div>
 
-        <!-- Нижние действия чата -->
         <div id="chat-footer-actions" class="w-full flex items-center justify-between text-xs text-khrMuted" hidden>
-          <span>Квесты и заметки автоматически сохраняются в локальную память</span>
+          <span>Хранитель помнит ваши заметки и квесты · Нажимайте на подсказки под ответом</span>
           <button type="button" id="btn-clear-chat" class="hover:text-khrSoft underline underline-offset-4 transition">Очистить диалог</button>
         </div>
       </div>
@@ -359,7 +323,6 @@
 
     <!-- ==================== ВКЛАДКА 2: МОИ КВЕСТЫ ==================== -->
     <section id="view-quests" class="hidden flex-1 max-w-5xl w-full mx-auto px-4 sm:px-6 py-8 sm:py-10">
-      <!-- Верхняя сводка -->
       <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4 mb-7">
         <div class="p-4 sm:p-5 rounded-2xl khr-glass">
           <div class="text-xs text-khrMuted mb-1">Квесты (В процессе / Завершено)</div>
@@ -380,11 +343,10 @@
         </div>
       </div>
 
-      <!-- Заголовок и фильтры -->
       <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
         <div>
           <h2 class="text-xl sm:text-2xl font-semibold text-khrInk tracking-tight">Мои квесты</h2>
-          <p class="text-xs sm:text-sm text-khrMuted mt-0.5">Пошаговые маршруты целей с чекбоксами и прогрессом выполнения</p>
+          <p class="text-xs sm:text-sm text-khrMuted mt-0.5">Нажмите на любой шаг, чтобы открыть подробную инструкцию, или отметьте чекбокс слева</p>
         </div>
 
         <div class="flex items-center gap-2 flex-wrap">
@@ -399,7 +361,6 @@
         </div>
       </div>
 
-      <!-- Список карточек квестов -->
       <div id="quests-list" class="grid grid-cols-1 gap-4"></div>
     </section>
 
@@ -410,7 +371,6 @@
           <h2 class="text-xl sm:text-2xl font-semibold text-khrInk tracking-tight">База знаний и семантический граф</h2>
           <p class="text-xs sm:text-sm text-khrMuted mt-0.5">Автоматическое связывание заметок и квестов по общим тегам и контексту</p>
         </div>
-
         <div class="flex items-center gap-2">
           <button type="button" id="btn-reset-demo" class="px-3.5 py-2 rounded-xl khr-glass khr-glass-hover text-xs text-khrSoft">
             Очистить / Сбросить демо-данные
@@ -418,7 +378,6 @@
         </div>
       </div>
 
-      <!-- ВЕРХНЯЯ ПОЛОВИНА: Интерактивный Семантический Граф Знаний -->
       <div class="khr-glass rounded-2xl p-4 sm:p-5 mb-6">
         <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
           <div class="flex items-center gap-3">
@@ -441,7 +400,6 @@
             <canvas id="kb-graph-canvas" class="w-full h-full block"></canvas>
           </div>
 
-          <!-- Панель выбранного узла графа -->
           <div id="graph-detail-card" class="lg:col-span-4 p-4 rounded-xl bg-white/[0.03] border border-white/10 flex flex-col justify-between gap-3">
             <div>
               <div class="text-[11px] uppercase tracking-wider text-indigo-300 mb-1">Инспектор узла</div>
@@ -460,7 +418,6 @@
         </div>
       </div>
 
-      <!-- НИЖНЯЯ ПОЛОВИНА: Поиск, фильтр по тегам и сетка карточек -->
       <div class="khr-glass rounded-2xl p-4 mb-5 flex flex-col gap-3">
         <div class="relative">
           <svg class="w-4 h-4 text-khrMuted absolute left-3.5 top-1/2 -translate-y-1/2" viewBox="0 0 24 24" fill="none">
@@ -493,16 +450,15 @@
       </div>
 
       <div class="mt-5 flex flex-col gap-4">
-        <!-- Выбор режима -->
         <div class="grid grid-cols-1 gap-2.5">
           <label class="p-3.5 rounded-2xl khr-glass cursor-pointer flex items-start gap-3 hover:border-indigo-400/40 transition">
             <input type="radio" name="ai-mode" value="groq" class="mt-1 accent-indigo-400">
             <div class="flex-1">
               <div class="flex items-center gap-2 flex-wrap">
-                <span class="text-sm font-medium text-khrInk">Groq API (Llama 3.3 / Qwen) через сервер</span>
+                <span class="text-sm font-medium text-khrInk">Groq API через сервер Vercel</span>
                 <span class="px-2 py-0.5 rounded-md text-[11px] bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">По умолчанию</span>
               </div>
-              <p class="text-xs text-khrMuted mt-1">Мгновенная нейросеть через серверный маршрут Vercel <code class="text-indigo-300">/api/chat</code>.</p>
+              <p class="text-xs text-khrMuted mt-1">Быстрая нейросеть с автоподбором модели через маршрут <code class="text-indigo-300">/api/chat</code>.</p>
             </div>
           </label>
 
@@ -510,12 +466,11 @@
             <input type="radio" name="ai-mode" value="demo" class="mt-1 accent-indigo-400">
             <div class="flex-1">
               <span class="text-sm font-medium text-khrInk">Умный Демо-режим (офлайн)</span>
-              <p class="text-xs text-khrMuted mt-1">Автономный разбор заметок, файлов и построение квестов без обращения к сети.</p>
+              <p class="text-xs text-khrMuted mt-1">Автономный разбор заметок, файлов и построение квестов с подсказками без сети.</p>
             </div>
           </label>
         </div>
 
-        <!-- Параметры Groq -->
         <div id="settings-groq-box" class="p-4 rounded-2xl bg-white/[0.03] border border-white/10 flex flex-col gap-3.5">
           <div>
             <label class="block text-xs font-medium text-khrSoft mb-1.5">Маршрут серверного API</label>
@@ -524,11 +479,12 @@
 
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label class="block text-xs font-medium text-khrSoft mb-1.5">Модель ИИ</label>
+              <label class="block text-xs font-medium text-khrSoft mb-1.5">Предпочитаемая модель</label>
               <select id="inp-api-model" class="w-full px-3 py-2.5 rounded-xl bg-[#131416] border border-white/15 focus:border-indigo-400/60 outline-none text-sm text-khrInk">
-                <option value="llama-3.3-70b-versatile">Llama 3.3 70B (Рекомендуемая)</option>
-                <option value="qwen/qwen3-32b">Qwen 3 32B (Отличный русский)</option>
-                <option value="llama-3.1-8b-instant">Llama 3.1 8B (Сверхбыстрая)</option>
+                <option value="auto">Автовыбор лучшей модели</option>
+                <option value="llama-3.3-70b-versatile">Llama 3.3 70B</option>
+                <option value="qwen/qwen3-32b">Qwen 3 32B</option>
+                <option value="llama-3.1-8b-instant">Llama 3.1 8B</option>
               </select>
             </div>
             <div>
@@ -536,7 +492,7 @@
               <input id="inp-api-key" type="password" placeholder="GROQ_API_KEY на сервере" class="w-full px-3.5 py-2.5 rounded-xl bg-[#131416] border border-white/15 focus:border-indigo-400/60 outline-none text-sm text-khrInk">
             </div>
           </div>
-          <p class="text-[11px] text-khrMuted">Маршрут <code class="text-indigo-300">/api/chat</code> на Vercel берёт ключ из переменной <code class="text-indigo-300">GROQ_API_KEY</code> и работает у всех пользователей по ссылке без ввода ключа.</p>
+          <p class="text-[11px] text-khrMuted">Маршрут <code class="text-indigo-300">/api/chat</code> на Vercel берёт ключ из переменной <code class="text-indigo-300">GROQ_API_KEY</code> и сам подбирает актуальную рабочую модель.</p>
 
           <div class="flex items-center justify-between gap-3 flex-wrap pt-1">
             <button type="button" id="btn-test-api" class="px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/15 text-xs font-medium text-khrInk transition">
@@ -546,7 +502,6 @@
           </div>
         </div>
 
-        <!-- Кнопки управления -->
         <div class="flex items-center justify-between gap-2.5 pt-3 border-t border-white/10 flex-wrap">
           <button type="button" id="btn-reset-all-data" class="px-3.5 py-2 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 border border-rose-400/25 text-xs font-medium text-rose-300 transition">
             Сбросить все данные
@@ -624,22 +579,28 @@
     (function () {
       'use strict';
 
-      /* ================= КОНСТАНТЫ И НАСТРОЙКИ ПО УМОЛЧАНИЮ ================= */
-      var STORAGE_KEY = 'hranitel_mvp_v4';
+      var STORAGE_KEY = 'hranitel_mvp_v5';
+      var PREV_STORAGE_KEY = 'hranitel_mvp_v4';
       var DEFAULT_PROXY_URL = '/api/chat';
 
       var SYSTEM_PROMPT = [
-        'Ты — Хранитель, умный и заботливый ИИ-помощник. Отвечай на простом, живом русском языке без канцелярита и воды.',
-        'Правила ответа:',
-        '1) Текст ответа в чате: 2–3 коротких ободряющих предложения (до 280 символов) — в чём главная суть и с чего проще всего начать.',
-        '2) В самом конце ответа обязательно добавь служебный JSON-блок строго внутри тегов <hranitel_data> и </hranitel_data> (без markdown-обёртки внутри тегов):',
-        '{"title":"Короткое название цели (до 45 символов)","category":"Учёба|Работа|Личное","summary":"Суть в 1 простом предложении","tags":["тег1","тег2","тег3"],"steps":["Шаг 1","Шаг 2","Шаг 3","Шаг 4","Шаг 5","Шаг 6","Шаг 7","Шаг 8"]}',
-        'Правила для steps (самое важное):',
-        '- Сделай строго от 7 до 10 последовательных шагов: от самого лёгкого старта до финальной проверки результата.',
-        '- Шаг 1 должен быть суперпростым (на 5 минут), чтобы снять страх чистого листа.',
-        '- Никаких размытых фраз вроде «Изучить тему», «Проанализировать», «Подготовиться». Каждый шаг — одно конкретное, умное и понятное действие простыми словами (например: «Открыть заметку и выписать 3 главных вопроса по теме», «Поставить таймер на 15 минут и разобрать первую часть», «Пересказать суть вслух своими словами за 2 минуты»).',
-        '- Если пользователь прикрепил файл или конспект — опирайся прямо на факты и темы из него.',
-        '- Длина каждого шага: 5–14 слов (до 100 символов), начинается с простого глагола.'
+        'Ты — «Хранитель», персональная ИИ-память и живой умный помощник (экзокортекс). Общайся на простом, дружелюбном русском языке без канцелярита и воды.',
+        'Твоя миссия: превращать хаос заметок в понятную систему знаний, вести диалог с пользователем, задавать умные уточняющие вопросы и разбивать цели на простые, понятные пошаговые квесты с подробной инструкцией внутри каждого шага.',
+        '',
+        'ПРАВИЛА ОТВЕТА В ЧАТЕ:',
+        '1) Отвечай живо и по делу (2–5 коротких предложений). Если в запросе не хватает важных деталей (сроки, бюджет, количество порций, уровень знаний, ресурсы), обязательно задай в конце ответа 1–2 конкретных уточняющих вопроса, чтобы подстроить квест под человека (например: «На сколько человек готовим? Будем брать курицу или колбасу?» или «Сколько дней осталось до экзамена и какая тема даётся сложнее всего?»).',
+        '2) Используй контекст из памяти пользователя (Базы знаний и текущих квестов), если он связан с запросом — покажи, что ты помнишь его прошлые заметки.',
+        '3) В самом конце КАЖДОГО ответа добавь служебный JSON строго внутри тегов <hranitel_data> и </hranitel_data> (без markdown-обёртки внутри тегов):',
+        '{"action":"quest|update_quest|note|chat","title":"Короткое название (до 48 символов)","category":"Учёба|Работа|Личное","summary":"Суть в 1 простом предложении","tags":["тег1","тег2","тег3"],"steps":[{"text":"Короткий конкретный шаг (5–12 слов)","details":"Подробное простое объяснение: как именно выполнить шаг, точные цифры/время/пропорции/совет (2–3 предложения)."}],"questions":["Быстрый ответ 1","Быстрый ответ 2","Быстрый ответ 3"]}',
+        '',
+        'КАК ВЫБИРАТЬ "action":',
+        '- "quest": пользователь поставил новую цель или задачу. Сделай 7–9 последовательных шагов от лёгкого 5-минутного старта до результата. У КАЖДОГО шага обязательно заполни "text" (простое действие с глагола) и "details" (подробная, понятная инструкция, чтобы человек нажал на пункт и сразу понял, КАК это сделать).',
+        '- "update_quest": пользователь ответил на твои уточняющие вопросы или попросил подправить последний активный квест (например, «на 6 человек», «осталось 2 дня»). Верни обновлённый список шагов с "text" и "details" под новые условия.',
+        '- "note": пользователь просто сбросил заметку, идею, конспект или файл на хранение без прямой цели. Сохрани суть и теги, оставь "steps": [], а в чате спроси, нужно ли превратить это в квест.',
+        '- "chat": пользователь задал вопрос (в том числе попросил подробнее разобрать конкретный шаг квеста) или просто общается. Дай подробный понятный ответ в чате, оставь "steps": [] и предложи 2–3 полезных продолжения в "questions".',
+        '',
+        'ПРАВИЛА ДЛЯ "questions":',
+        '- Всегда добавляй 2–3 короткие фразы (до 55 символов каждая), которые пользователь может нажать одной кнопкой в ответ на твои вопросы.'
       ].join('\n');
 
       function getDefaultState() {
@@ -647,7 +608,7 @@
           settings: {
             mode: 'groq',
             proxyUrl: DEFAULT_PROXY_URL,
-            model: 'llama-3.3-70b-versatile',
+            model: 'auto',
             apiKey: ''
           },
           messages: [],
@@ -658,10 +619,30 @@
               category: 'Работа',
               createdAt: 'Сегодня',
               steps: [
-                { id: 's-1', text: 'Собрать заметки и цели в одном чате', done: true },
-                { id: 's-2', text: 'Проверить связывание узлов на графе знаний', done: true },
-                { id: 's-3', text: 'Протестировать декомпозицию цели в квест', done: false },
-                { id: 's-4', text: 'Поделиться ссылкой с фокус-группой', done: false }
+                {
+                  id: 's-1',
+                  text: 'Собрать заметки и цели в одном чате',
+                  details: 'Напишите в чат любую учебную, рабочую или бытовую задачу, либо перетащите файл .docx/.pdf — Хранитель сам разложит её по полочкам.',
+                  done: true
+                },
+                {
+                  id: 's-2',
+                  text: 'Проверить связывание узлов на графе знаний',
+                  details: 'Откройте вкладку «База знаний и граф», потяните кружки мышкой и нажмите на любой узел — справа откроется карточка с тегами и связями.',
+                  done: true
+                },
+                {
+                  id: 's-3',
+                  text: 'Нажать на любой шаг квеста и раскрыть подробности',
+                  details: 'Прямо здесь: клик по тексту шага раскрывает подробную инструкцию, а кнопка ниже позволяет обсудить именно этот пункт с ИИ в чате.',
+                  done: false
+                },
+                {
+                  id: 's-4',
+                  text: 'Поделиться ссылкой с фокус-группой и собрать отзывы',
+                  details: 'Отправьте ссылку на сайт 5–10 знакомым студентам или коллегам и спросите, какой квест им было удобнее всего пройти.',
+                  done: false
+                }
               ]
             }
           ],
@@ -690,16 +671,53 @@
         };
       }
 
+      function uid(prefix) {
+        return (prefix || 'id') + '-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 6);
+      }
+
+      function normalizeStepsArray(rawSteps) {
+        if (!Array.isArray(rawSteps)) return [];
+        return rawSteps.map(function (st) {
+          if (typeof st === 'string') {
+            return { id: uid('step'), text: st.trim(), details: '', done: false };
+          }
+          if (st && typeof st === 'object') {
+            return {
+              id: st.id || uid('step'),
+              text: String(st.text || st.title || '').replace(/\*\*/g, '').trim(),
+              details: String(st.details || st.description || st.info || '').replace(/\*\*/g, '').trim(),
+              done: Boolean(st.done)
+            };
+          }
+          return null;
+        }).filter(function (s) { return s && s.text; });
+      }
+
       function loadState() {
         try {
           var raw = localStorage.getItem(STORAGE_KEY);
-          if (!raw) return getDefaultState();
-          var parsed = JSON.parse(raw);
           var def = getDefaultState();
+          if (!raw) {
+            var prevRaw = localStorage.getItem(PREV_STORAGE_KEY);
+            if (prevRaw) {
+              try {
+                var prevParsed = JSON.parse(prevRaw);
+                if (prevParsed && prevParsed.settings) {
+                  def.settings = Object.assign({}, def.settings, prevParsed.settings, { model: 'auto' });
+                }
+              } catch (e2) {}
+            }
+            return def;
+          }
+          var parsed = JSON.parse(raw);
+          var loadedQuests = Array.isArray(parsed.quests) ? parsed.quests.map(function (q) {
+            return Object.assign({}, q, { steps: normalizeStepsArray(q.steps) });
+          }) : def.quests;
+
           return {
             settings: Object.assign({}, def.settings, parsed.settings || {}),
             messages: Array.isArray(parsed.messages) ? parsed.messages : def.messages,
-            quests: Array.isArray(parsed.quests) ? parsed.quests : def.quests,
+            quests: loadedQuests,
             knowledge: Array.isArray(parsed.knowledge) ? parsed.knowledge : def.knowledge
           };
         } catch (e) {
@@ -713,16 +731,11 @@
       var selectedTag = 'Все';
       var attachedFiles = [];
       var isBusy = false;
+      var expandedSteps = {};
 
       function saveState() {
-        try {
-          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-        } catch (e) {}
+        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
         updateBadges();
-      }
-
-      function uid(prefix) {
-        return (prefix || 'id') + '-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 6);
       }
 
       function escapeHtml(str) {
@@ -790,9 +803,7 @@
           knowledge: document.getElementById('view-knowledge')
         };
         Object.keys(views).forEach(function (key) {
-          if (views[key]) {
-            views[key].classList.toggle('hidden', key !== tabName);
-          }
+          if (views[key]) views[key].classList.toggle('hidden', key !== tabName);
         });
 
         document.querySelectorAll('.khr-tab-btn').forEach(function (btn) {
@@ -815,7 +826,7 @@
         });
       });
 
-      /* ================= ЧТЕНИЕ ФАЙЛОВ (.txt, .md, .csv, .json, .docx, .pdf) ================= */
+      /* ================= ЧТЕНИЕ ФАЙЛОВ ================= */
       function extractTextFromFile(file) {
         var name = file.name || 'file';
         var ext = name.split('.').pop().toLowerCase();
@@ -851,12 +862,8 @@
 
         return new Promise(function (resolve) {
           var reader = new FileReader();
-          reader.onload = function () {
-            resolve(String(reader.result || '').trim() || '[Пустой файл]');
-          };
-          reader.onerror = function () {
-            resolve('[Не удалось прочитать файл ' + name + ']');
-          };
+          reader.onload = function () { resolve(String(reader.result || '').trim() || '[Пустой файл]'); };
+          reader.onerror = function () { resolve('[Не удалось прочитать файл ' + name + ']'); };
           reader.readAsText(file, 'UTF-8');
         });
       }
@@ -881,12 +888,7 @@
         var arr = Array.prototype.slice.call(fileList);
         Promise.all(arr.map(function (file) {
           return extractTextFromFile(file).then(function (text) {
-            return {
-              id: uid('file'),
-              name: file.name,
-              size: file.size,
-              content: text.slice(0, 12000)
-            };
+            return { id: uid('file'), name: file.name, size: file.size, content: text.slice(0, 12000) };
           });
         })).then(function (parsedFiles) {
           attachedFiles = attachedFiles.concat(parsedFiles);
@@ -905,41 +907,58 @@
         renderFileChips();
       });
 
-      /* ================= ИНТЕГРАЦИЯ GROQ API (/api/chat) ================= */
+      /* ================= КОНТЕКСТ ПАМЯТИ И ЗАПРОС К GROQ API ================= */
+      function buildMemoryContext() {
+        var parts = [];
+        if (state.quests.length) {
+          var qLines = state.quests.slice(0, 4).map(function (q, idx) {
+            var done = q.steps.filter(function (s) { return s.done; }).length;
+            var stepNames = q.steps.slice(0, 5).map(function (s) { return s.text; }).join('; ');
+            return (idx === 0 ? '[Последний активный квест] ' : '- ') + q.title + ' (' + done + '/' + q.steps.length + '): ' + stepNames;
+          });
+          parts.push('ТЕКУЩИЕ КВЕСТЫ ПОЛЬЗОВАТЕЛЯ:\n' + qLines.join('\n'));
+        }
+        if (state.knowledge.length) {
+          var nLines = state.knowledge.slice(0, 6).map(function (n) {
+            return '- ' + n.title + ' [#' + (n.tags || []).join(', #') + ']: ' + n.summary;
+          });
+          parts.push('БАЗА ЗНАНИЙ ПОЛЬЗОВАТЕЛЯ:\n' + nLines.join('\n'));
+        }
+        return parts.length ? ('\n\nКОНТЕКСТ ПЕРСОНАЛЬНОЙ ПАМЯТИ «ХРАНИТЕЛЯ»:\n' + parts.join('\n\n')) : '';
+      }
+
       function requestAiCompletion(userPrompt) {
         var proxyUrl = (state.settings.proxyUrl || DEFAULT_PROXY_URL).trim().replace(/\/+$/, '') || DEFAULT_PROXY_URL;
         var apiKey = (state.settings.apiKey || '').trim();
-        var modelName = state.settings.model || 'llama-3.3-70b-versatile';
+        var modelName = state.settings.model && state.settings.model !== 'auto' ? state.settings.model : '';
 
-        var history = state.messages.slice(-6).map(function (m) {
-          return {
-            role: m.role === 'bot' ? 'assistant' : 'user',
-            content: m.role === 'bot' ? m.displayText : m.text
-          };
-        });
+        var history = state.messages
+          .filter(function (m) { return m.role === 'user' || m.role === 'bot'; })
+          .slice(-8)
+          .map(function (m) {
+            return {
+              role: m.role === 'bot' ? 'assistant' : 'user',
+              content: m.role === 'bot' ? m.displayText : m.text
+            };
+          });
 
-        var messagesPayload = [{ role: 'system', content: SYSTEM_PROMPT }].concat(history).concat([
-          { role: 'user', content: userPrompt }
-        ]);
+        var messagesPayload = [{ role: 'system', content: SYSTEM_PROMPT + buildMemoryContext() }]
+          .concat(history)
+          .concat([{ role: 'user', content: userPrompt }]);
 
-        var headers = {
-          'Content-Type': 'application/json',
-          'Accept': 'application/json'
-        };
+        var headers = { 'Content-Type': 'application/json', 'Accept': 'application/json' };
         if (apiKey) headers['X-Groq-Key'] = apiKey;
+
+        var reqBody = { messages: messagesPayload };
+        if (modelName) reqBody.model = modelName;
 
         return fetch(proxyUrl, {
           method: 'POST',
           headers: headers,
-          body: JSON.stringify({
-            model: modelName,
-            messages: messagesPayload
-          })
+          body: JSON.stringify(reqBody)
         }).then(function (res) {
           return res.json().catch(function () { return {}; }).then(function (data) {
-            if (!res.ok) {
-              throw new Error(data.error || ('HTTP ' + res.status));
-            }
+            if (!res.ok) throw new Error(data.error || ('HTTP ' + res.status));
             var reply = data && data.choices && data.choices[0] && data.choices[0].message
               ? String(data.choices[0].message.content || '').trim()
               : '';
@@ -963,24 +982,19 @@
         lines.forEach(function (line) {
           var clean = line.trim();
           if (/^(\d+[\.\)]|[\-\*•])\s+/.test(clean)) {
-            var item = clean.replace(/^(\d+[\.\)]|[\-\*•])\s+/, '').replace(/\*\*/g, '').split(/[.!?—–:]/)[0].trim();
+            var item = clean.replace(/^(\d+[\.\)]|[\-\*•])\s+/, '').replace(/\*\*/g, '').trim();
             if (item.length >= 6) {
-              if (item.length > 55) item = item.slice(0, 52).trim() + '…';
-              steps.push(item);
+              var shortTitle = item.length > 90 ? item.slice(0, 87).trim() + '…' : item;
+              steps.push({
+                text: shortTitle,
+                details: 'Нажмите «Разобрать шаг подробнее в чате», и Хранитель распишет детали, сроки и советы именно для этого пункта.'
+              });
             }
           }
         });
 
-        if (steps.length < 2) {
-          steps = [
-            'Выделить 3 главных тезиса по теме',
-            'Составить список из 3 приоритетов',
-            'Выделить 20 минут на первый шаг',
-            'Зафиксировать результат в «Хранителе»'
-          ];
-        } else {
-          steps = steps.slice(0, 5);
-        }
+        var isQuestion = /\?$|подробнее|как именно|объясни|разбери подробно шаг/i.test(userText);
+        var action = (isQuestion && steps.length < 3) ? 'chat' : (steps.length >= 2 ? 'quest' : 'note');
 
         var cat = normalizeCategory('', userText);
         var tags = [cat];
@@ -992,42 +1006,75 @@
         if (tags.length < 2) tags.push('Заметки');
 
         var titleSource = (userText || (files[0] && files[0].name) || 'Новая цель').replace(/\s+/g, ' ').trim();
-        var title = titleSource.length > 44 ? titleSource.slice(0, 42) + '…' : titleSource;
-
+        var title = titleSource.length > 48 ? titleSource.slice(0, 45) + '…' : titleSource;
         var firstSentence = replyText.replace(/\*\*/g, '').split(/[.!?]\s+/)[0] || replyText.slice(0, 140);
+
         return {
+          action: action,
           title: title,
           category: cat,
           summary: firstSentence.slice(0, 180),
           tags: tags.slice(0, 4),
-          steps: steps
+          steps: steps.slice(0, 10),
+          questions: [
+            'Уточнить план под мои сроки',
+            'Сделать шаги ещё проще',
+            'Разобрать первый шаг подробно'
+          ]
         };
       }
 
       function parseBotResponse(rawReply, userText, files) {
-        // Убираем возможные теги размышлений <think>...</think> у моделей Qwen
         var cleanedReply = rawReply.replace(/<think>[\s\S]*?<\/think>/gi, '').trim();
         var match = cleanedReply.match(/<hranitel_data>([\s\S]*?)<\/hranitel_data>/i);
-        var displayText = cleanedReply.replace(/<hranitel_data>[\s\S]*?<\/hranitel_data>/gi, '').trim();
+        var displayText = cleanedReply
+          .replace(/<hranitel_data>[\s\S]*?<\/hranitel_data>/gi, '')
+          .replace(/<hranitel_data>[\s\S]*$/gi, '')
+          .trim();
 
         if (match && match[1]) {
           try {
             var jsonStr = match[1].replace(/```json|```/gi, '').trim();
             var parsed = JSON.parse(jsonStr);
             if (parsed && typeof parsed === 'object') {
+              var fb = fallbackExtractMeta(displayText, userText, files);
+              var rawAction = String(parsed.action || '').toLowerCase().trim();
+              var validActions = ['quest', 'update_quest', 'note', 'chat'];
+              var parsedSteps = [];
+
+              if (Array.isArray(parsed.steps)) {
+                parsedSteps = parsed.steps.map(function (s) {
+                  if (typeof s === 'string') {
+                    var cleanStr = s.replace(/\*\*/g, '').trim();
+                    return cleanStr ? { text: cleanStr.slice(0, 110), details: '' } : null;
+                  }
+                  if (s && typeof s === 'object') {
+                    var t = String(s.text || s.title || '').replace(/\*\*/g, '').trim();
+                    var d = String(s.details || s.description || s.info || '').replace(/\*\*/g, '').trim();
+                    return t ? { text: t.slice(0, 110), details: d } : null;
+                  }
+                  return null;
+                }).filter(Boolean).slice(0, 10);
+              }
+
+              var action = validActions.indexOf(rawAction) !== -1
+                ? rawAction
+                : (parsedSteps.length > 0 ? 'quest' : 'chat');
+
+              var parsedQuestions = Array.isArray(parsed.questions)
+                ? parsed.questions.map(function (q) { return String(q).trim(); }).filter(Boolean).slice(0, 3)
+                : [];
+
               var meta = {
-                title: String(parsed.title || '').trim() || fallbackExtractMeta(displayText, userText, files).title,
+                action: action,
+                title: String(parsed.title || '').trim() || fb.title,
                 category: normalizeCategory(parsed.category, userText),
-                summary: String(parsed.summary || '').trim() || displayText.slice(0, 160),
+                summary: String(parsed.summary || '').trim() || displayText.slice(0, 180),
                 tags: Array.isArray(parsed.tags) && parsed.tags.length
                   ? parsed.tags.map(function (t) { return String(t).replace(/^#/, '').trim(); }).filter(Boolean).slice(0, 5)
                   : [normalizeCategory(parsed.category, userText)],
-                steps: Array.isArray(parsed.steps) && parsed.steps.length
-                  ? parsed.steps.map(function (s) {
-                      var cleanStep = String(s).replace(/\*\*/g, '').trim();
-                      return cleanStep.length > 110 ? cleanStep.slice(0, 107).trim() + '…' : cleanStep;
-                    }).filter(Boolean).slice(0, 10)
-                  : fallbackExtractMeta(displayText, userText, files).steps
+                steps: parsedSteps,
+                questions: parsedQuestions
               };
               return { displayText: displayText || meta.summary, meta: meta };
             }
@@ -1044,74 +1091,75 @@
       function buildOfflineDemoResponse(userText, files) {
         var low = (userText + ' ' + files.map(function (f) { return f.name + ' ' + f.content; }).join(' ')).toLowerCase();
 
+        if (/разбери подробно шаг|расскажи подробнее про шаг/i.test(userText)) {
+          return {
+            displayText: 'Разбираем этот шаг на простое действие: поставьте таймер на 15 минут, уберите отвлекающие вкладки и сделайте минимальный черновик без стремления к идеалу. Как только сделаете первую версию, оцените её по главному критерию результата — остальное дошлифуем вторым проходом. Хотите, разобью этот пункт ещё мельче или добавим его в заметки?',
+            meta: {
+              action: 'chat',
+              title: 'Разбор шага',
+              category: 'Личное',
+              summary: 'Детальный разбор шага квеста.',
+              tags: ['Квесты'],
+              steps: [],
+              questions: [
+                'Дай пример, как выполнить шаг за 5 минут',
+                'Какие частые ошибки тут бывают?',
+                'Упрости весь текущий квест'
+              ]
+            }
+          };
+        }
+
         if (/уч[её]б|защит|экзамен|стартап/.test(low)) {
           return {
-            displayText: 'Связал теорию ИИ с практикой защиты. Ниже — короткий маршрут из 4 быстрых шагов.',
+            displayText: 'Собрал подробный квест подготовки из 7 простых шагов — нажимай на любой пункт во вкладке «Мои квесты», чтобы открыть инструкцию. Уточним пару деталей, чтобы подстроить план под тебя: сколько дней осталось до защиты и готова ли уже презентация?',
             meta: {
+              action: 'quest',
               title: 'Защита стартапа и экзамен по ИИ',
               category: 'Учёба',
-              summary: 'Краткий план подготовки к защите проекта и экзамену по ИИ.',
+              summary: 'Подробный маршрут подготовки к защите стартапа и экзамену по ИИ.',
               tags: ['Учёба', 'ИИ', 'Стартап'],
               steps: [
-                'Выделить 3 главных тезиса по архитектуре ИИ',
-                'Отрепетировать 3-минутный питч с демо',
-                'Подготовить ответы на вопросы жюри',
-                'Провести финальный прогон презентации'
+                { text: 'Выписать в 3 строчки главную суть проекта', details: 'За 5 минут сформулируйте: какую проблему решаете, для кого и чем вы лучше аналогов. Это станет костяком речи.' },
+                { text: 'Проверить все цифры в презентации и паспорте', details: 'Сверьте стоимость подписки, объём рынка и этапы дорожной карты, чтобы на всех слайдах данные совпадали.' },
+                { text: 'Собрать шпаргалку по базовым терминам ИИ', details: 'Выпишите короткие объяснения простыми словами: векторная БД, LLM, RAG, 152-ФЗ и двухконтурная архитектура.' },
+                { text: 'Подготовить 1-минутное демо рабочего сайта', details: 'Заранее откройте сайт, загрузите 2–3 заметки в Базу знаний и проверьте, чтобы квест и граф красиво открывались.' },
+                { text: 'Прорепетировать выступление с таймером на 3 минуты', details: 'Включите диктофон на телефоне и проговорите речь вслух. Всё, что не влезает в 3 минуты, сократите.' },
+                { text: 'Выписать 5 самых неудобных вопросов жюри', details: 'Например: «Почему вы лучше Notion?», «Откуда возьмёте первых пользователей?», «Как зарабатывать 299 ₽/мес?» — и запишите ответы по 2 предложения.' },
+                { text: 'Сделать финальный спокойный прогон накануне вечером', details: 'Проверьте зарядку ноутбука, сохраните презентацию в PDF на флешку и хорошо выспитесь перед защитой.' }
+              ],
+              questions: [
+                'До защиты осталось 2 дня, сократи план',
+                'Помоги придумать ответы на вопросы жюри',
+                'Сфокусируемся больше на экзамене по ИИ'
               ]
             }
           };
         }
 
-        if (/mvp|клиент|работ/.test(low)) {
-          return {
-            displayText: 'Сфокусируемся на проверке ценности MVP на первых пользователях. Собрал 4 коротких шага.',
-            meta: {
-              title: 'Запуск MVP и первые клиенты',
-              category: 'Работа',
-              summary: 'Маршрут валидации MVP на фокус-группе и получения первых пользователей.',
-              tags: ['Работа', 'MVP', 'Клиенты'],
-              steps: [
-                'Выделить 3 главных сценария проверки MVP',
-                'Провести 10 коротких интервью с аудиторией',
-                'Запустить пилот на фокус-группе',
-                'Зафиксировать метрики удержания'
-              ]
-            }
-          };
-        }
-
-        if (/python|нейросет|30 дней|личн/.test(low)) {
-          return {
-            displayText: 'Разбил изучение Python и нейросетей на 4 недельных спринта. Начинаем с базового синтаксиса.',
-            meta: {
-              title: 'Python и нейросети за 30 дней',
-              category: 'Личное',
-              summary: 'Четырёхнедельный практический спринт по Python и LLM.',
-              tags: ['Личное', 'Python', 'ИИ'],
-              steps: [
-                'Освоить синтаксис Python и работу с API',
-                'Изучить NumPy, Pandas и основы ML',
-                'Подключить LLM API и векторный поиск',
-                'Собрать пет-проект и залить на GitHub'
-              ]
-            }
-          };
-        }
-
-        var titleClean = (userText || (files[0] && files[0].name) || 'Новая заметка').slice(0, 42);
+        var titleClean = (userText || (files[0] && files[0].name) || 'Новая цель').slice(0, 46);
         var fileInfo = files.length ? ' (файлов: ' + files.length + ')' : '';
         return {
-          displayText: 'Запись сохранена в базу знаний' + fileInfo + '. Сформировал квест из 4 коротких шагов.',
+          displayText: 'Записал в память и собрал базовый квест из 7 шагов' + fileInfo + ' — нажимай на любой шаг, чтобы увидеть подсказку. Подскажи, сколько у тебя есть времени и какой результат будет идеальным, чтобы я точно подстроил план под тебя?',
           meta: {
+            action: 'quest',
             title: titleClean,
             category: normalizeCategory('', userText),
-            summary: 'Краткая выжимка' + fileInfo + ' и маршрут из 4 действий.',
-            tags: ['Заметки', 'ИИ', files.length ? 'Файлы' : 'Цели'],
+            summary: 'Стартовый план и выжимка' + fileInfo + ' по вашей задаче.',
+            tags: ['Заметки', 'Цели', files.length ? 'Файлы' : 'ИИ'],
             steps: [
-              'Определить главный результат по теме',
-              'Выписать 3 ключевых тезиса из материалов',
-              'Выделить 20 минут на первый шаг',
-              'Отметить прогресс в разделе квестов'
+              { text: 'Сформулировать конечный результат в одном предложении', details: 'Откройте заметку на 5 минут и запишите, как именно вы поймёте, что задача выполнена на 100%.' },
+              { text: 'Выписать всё, что уже есть под рукой', details: 'Соберите ссылки, файлы, конспекты или список ресурсов в одном месте, чтобы не тратить время на поиски позже.' },
+              { text: 'Выделить 3 главных этапа от старта к финалу', details: 'Не пытайтесь продумать всё сразу — разделите путь на подготовку, основную работу и проверку.' },
+              { text: 'Сделать первый лёгкий шаг за 15 минут', details: 'Поставьте таймер на 15 минут и сделайте самый простой черновик — это сразу снимает ступор.' },
+              { text: 'Уточнить сложные места с Хранителем в чате', details: 'Если на каком-то этапе непонятно, как действовать дальше, нажмите кнопку «Разобрать шаг подробнее в чате».' },
+              { text: 'Выполнить основную часть короткими блоками по 25 минут', details: 'Работайте интервалами по 25 минут с 5-минутным перерывом, отмечая прогресс чекбоксами.' },
+              { text: 'Проверить результат и зафиксировать выводы в Базе знаний', details: 'Оцените итог и запишите 2–3 вывода в чат — они пригодятся в похожих задачах в будущем.' }
+            ],
+            questions: [
+              'У меня всего 1 вечер на эту задачу',
+              'Сделай шаги более детальными',
+              'Сохрани это просто как заметку без квеста'
             ]
           }
         };
@@ -1154,7 +1202,9 @@
         }
         setChatCompactMode(true);
 
-        state.messages.forEach(function (msg) {
+        state.messages.forEach(function (msg, idx) {
+          var isLast = (idx === state.messages.length - 1);
+
           if (msg.role === 'user') {
             var uDiv = document.createElement('div');
             uDiv.className = 'self-end max-w-[88%] px-4 py-3 rounded-[16px_16px_5px_16px] bg-white/[0.08] border border-white/15 text-sm sm:text-[15px] text-khrInk leading-relaxed whitespace-pre-wrap break-words khr-anim-rise';
@@ -1175,20 +1225,54 @@
             thread.appendChild(eDiv);
           } else if (msg.role === 'bot') {
             var bDiv = document.createElement('div');
-            bDiv.className = 'self-start w-full max-w-[94%] p-4 sm:p-5 rounded-[16px_16px_16px_5px] bg-white/[0.045] border border-white/10 text-sm text-khrInk leading-relaxed flex flex-col gap-3.5 khr-anim-rise';
+            bDiv.className = 'self-start w-full max-w-[94%] p-4 sm:p-5 rounded-[16px_16px_16px_5px] bg-white/[0.045] border border-white/10 text-sm text-khrInk leading-relaxed flex flex-col gap-3 khr-anim-rise';
 
             var formattedBody = escapeHtml(msg.displayText).replace(/\*\*(.+?)\*\*/g, '<strong class="text-white font-semibold">$1</strong>');
 
+            var actionButtonsHtml = '';
+            if (msg.action === 'quest') {
+              actionButtonsHtml =
+                '<div class="flex flex-wrap items-center gap-2 pt-2.5 border-t border-white/10">' +
+                  '<button type="button" data-nav="quests" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/30 text-xs font-medium text-emerald-200 transition">' +
+                    '<span>🎯 Создан квест: «' + escapeHtml(msg.questTitle || 'Новый квест') + '» → Открыть</span>' +
+                  '</button>' +
+                  '<button type="button" data-nav="knowledge" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-indigo-500/15 hover:bg-indigo-500/25 border border-indigo-400/30 text-xs font-medium text-indigo-200 transition">' +
+                    '<span>🧠 Сохранено в Базу знаний</span>' +
+                  '</button>' +
+                '</div>';
+            } else if (msg.action === 'update_quest') {
+              actionButtonsHtml =
+                '<div class="flex flex-wrap items-center gap-2 pt-2.5 border-t border-white/10">' +
+                  '<button type="button" data-nav="quests" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/30 text-xs font-medium text-emerald-200 transition">' +
+                    '<span>🔄 Обновлён квест: «' + escapeHtml(msg.questTitle || 'Квест') + '» → Посмотреть</span>' +
+                  '</button>' +
+                '</div>';
+            } else if (msg.action === 'note') {
+              actionButtonsHtml =
+                '<div class="flex flex-wrap items-center gap-2 pt-2.5 border-t border-white/10">' +
+                  '<button type="button" data-nav="knowledge" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-indigo-500/15 hover:bg-indigo-500/25 border border-indigo-400/30 text-xs font-medium text-indigo-200 transition">' +
+                    '<span>🧠 Сохранено в Базу знаний → Открыть</span>' +
+                  '</button>' +
+                  '<button type="button" data-quick-reply="Сделай пошаговый квест на основе этой заметки" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] border border-white/15 text-xs font-medium text-khrSoft transition">' +
+                    '<span>🎯 Превратить в квест</span>' +
+                  '</button>' +
+                '</div>';
+            }
+
+            var quickRepliesHtml = '';
+            if (isLast && Array.isArray(msg.questions) && msg.questions.length) {
+              quickRepliesHtml =
+                '<div class="flex flex-wrap gap-1.5 pt-1">' +
+                  msg.questions.map(function (qText) {
+                    return '<button type="button" data-quick-reply="' + escapeHtml(qText) + '" class="px-3 py-1.5 rounded-xl bg-white/[0.05] hover:bg-indigo-500/20 border border-white/10 hover:border-indigo-400/35 text-xs text-khrSoft hover:text-khrInk transition text-left">💬 ' + escapeHtml(qText) + '</button>';
+                  }).join('') +
+                '</div>';
+            }
+
             bDiv.innerHTML =
               '<div class="whitespace-pre-wrap break-words text-sm sm:text-[15px] text-khrInk leading-relaxed">' + formattedBody + '</div>' +
-              '<div class="flex flex-wrap items-center gap-2 pt-2.5 border-t border-white/10">' +
-                '<button type="button" data-nav="quests" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/30 text-xs font-medium text-emerald-200 transition">' +
-                  '<span>🎯 Создан квест: «' + escapeHtml(msg.questTitle || 'Новый квест') + '» → Перейти</span>' +
-                '</button>' +
-                '<button type="button" data-nav="knowledge" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-indigo-500/15 hover:bg-indigo-500/25 border border-indigo-400/30 text-xs font-medium text-indigo-200 transition">' +
-                  '<span>🧠 Сохранено в Базу знаний</span>' +
-                '</button>' +
-              '</div>';
+              actionButtonsHtml +
+              quickRepliesHtml;
 
             thread.appendChild(bDiv);
           }
@@ -1201,6 +1285,15 @@
         var navBtn = e.target.closest('[data-nav]');
         if (navBtn) {
           switchTab(navBtn.getAttribute('data-nav'));
+          return;
+        }
+        var quickBtn = e.target.closest('[data-quick-reply]');
+        if (quickBtn) {
+          var txt = quickBtn.getAttribute('data-quick-reply');
+          if (txt && !isBusy) {
+            document.getElementById('chat-input').value = txt;
+            sendMessage();
+          }
           return;
         }
         var demoBtn = e.target.closest('[data-switch-demo]');
@@ -1270,16 +1363,9 @@
           if (typingEl.parentNode) typingEl.parentNode.removeChild(typingEl);
 
           var meta = parsed.meta;
-          var newQuestId = uid('quest');
-          state.quests.unshift({
-            id: newQuestId,
-            title: meta.title,
-            category: meta.category,
-            createdAt: 'Только что',
-            steps: meta.steps.map(function (sText) {
-              return { id: uid('step'), text: sText, done: false };
-            })
-          });
+          var action = meta.action || 'chat';
+          var questId = '';
+          var questTitle = meta.title;
 
           var fullArchiveText = userDisplay + (currentFiles.length
             ? '\n\nПрикреплённые файлы:\n' + currentFiles.map(function (f) {
@@ -1287,30 +1373,85 @@
               }).join('\n\n')
             : '');
 
-          state.knowledge.unshift({
-            id: uid('note'),
-            title: meta.title,
-            category: meta.category,
-            date: 'Только что',
-            tags: meta.tags,
-            files: currentFiles.map(function (f) { return f.name; }),
-            summary: meta.summary,
-            content: fullArchiveText
-          });
+          if (action === 'quest' && meta.steps && meta.steps.length) {
+            questId = uid('quest');
+            state.quests.unshift({
+              id: questId,
+              title: meta.title,
+              category: meta.category,
+              createdAt: 'Только что',
+              steps: meta.steps.map(function (st) {
+                return { id: uid('step'), text: st.text, details: st.details || '', done: false };
+              })
+            });
+            state.knowledge.unshift({
+              id: uid('note'),
+              title: meta.title,
+              category: meta.category,
+              date: 'Только что',
+              tags: meta.tags,
+              files: currentFiles.map(function (f) { return f.name; }),
+              summary: meta.summary,
+              content: fullArchiveText
+            });
+            showToast('Создан квест (' + meta.steps.length + ' шагов) и запись в памяти');
+          } else if (action === 'update_quest' && meta.steps && meta.steps.length) {
+            if (state.quests.length > 0) {
+              var targetQuest = state.quests[0];
+              targetQuest.title = meta.title || targetQuest.title;
+              targetQuest.category = meta.category || targetQuest.category;
+              targetQuest.createdAt = 'Обновлён только что';
+              targetQuest.steps = meta.steps.map(function (st) {
+                return { id: uid('step'), text: st.text, details: st.details || '', done: false };
+              });
+              questId = targetQuest.id;
+              questTitle = targetQuest.title;
+              showToast('Квест обновлён под ваши уточнения');
+            } else {
+              action = 'quest';
+              questId = uid('quest');
+              state.quests.unshift({
+                id: questId,
+                title: meta.title,
+                category: meta.category,
+                createdAt: 'Только что',
+                steps: meta.steps.map(function (st) {
+                  return { id: uid('step'), text: st.text, details: st.details || '', done: false };
+                })
+              });
+              showToast('Создан квест (' + meta.steps.length + ' шагов)');
+            }
+          } else if (action === 'note' || currentFiles.length > 0) {
+            action = 'note';
+            state.knowledge.unshift({
+              id: uid('note'),
+              title: meta.title,
+              category: meta.category,
+              date: 'Только что',
+              tags: meta.tags,
+              files: currentFiles.map(function (f) { return f.name; }),
+              summary: meta.summary,
+              content: fullArchiveText
+            });
+            showToast('Сохранено в Базу знаний');
+          } else {
+            action = 'chat';
+          }
 
           state.messages.push({
             id: uid('msg'),
             role: 'bot',
+            action: action,
             displayText: parsed.displayText,
-            questTitle: meta.title,
-            questId: newQuestId
+            questTitle: questTitle,
+            questId: questId,
+            questions: meta.questions || []
           });
 
           isBusy = false;
           document.getElementById('chat-composer').classList.remove('khr-composer--busy');
           saveState();
           renderChatMessages();
-          showToast('Создан квест и запись в Базе знаний');
         }).catch(function (err) {
           if (typingEl.parentNode) typingEl.parentNode.removeChild(typingEl);
           var msg = err && err.message ? err.message : 'Не удалось получить ответ от сервера ИИ.';
@@ -1343,10 +1484,7 @@
           var qDone = 0;
           q.steps.forEach(function (s) {
             totalSteps++;
-            if (s.done) {
-              doneSteps++;
-              qDone++;
-            }
+            if (s.done) { doneSteps++; qDone++; }
           });
           if (q.steps.length > 0 && qDone === q.steps.length) completedQuests++;
           else activeQuests++;
@@ -1389,10 +1527,35 @@
           card.className = 'p-5 sm:p-6 rounded-2xl khr-glass flex flex-col gap-4 khr-anim-rise';
 
           var stepsHtml = q.steps.map(function (st) {
-            return '<label class="flex items-start gap-3 p-2.5 rounded-xl bg-white/[0.025] hover:bg-white/[0.05] border border-white/[0.06] cursor-pointer transition">' +
-              '<input type="checkbox" class="khr-check mt-0.5" data-q-id="' + q.id + '" data-s-id="' + st.id + '" ' + (st.done ? 'checked' : '') + '>' +
-              '<span class="text-sm leading-snug ' + (st.done ? 'line-through text-khrMuted' : 'text-khrInk') + '">' + escapeHtml(st.text) + '</span>' +
-            '</label>';
+            var isOpen = Boolean(expandedSteps[st.id]);
+            var detailsBody = st.details
+              ? escapeHtml(st.details)
+              : 'Подробное описание для этого шага пока не добавлено. Нажмите кнопку ниже — Хранитель распишет его простыми словами прямо в чате.';
+
+            return '<div class="rounded-xl bg-white/[0.025] hover:bg-white/[0.045] border ' + (isOpen ? 'border-indigo-400/35 bg-white/[0.045]' : 'border-white/[0.06]') + ' transition overflow-hidden">' +
+              '<div class="flex items-start gap-3 p-3">' +
+                '<input type="checkbox" class="khr-check mt-0.5 shrink-0" data-q-id="' + q.id + '" data-s-id="' + st.id + '" ' + (st.done ? 'checked' : '') + ' title="Отметить выполненным">' +
+                '<button type="button" data-toggle-step="' + st.id + '" class="flex-1 min-w-0 text-left flex items-start justify-between gap-3 group focus:outline-none">' +
+                  '<span class="text-sm leading-snug ' + (st.done ? 'line-through text-khrMuted' : 'text-khrInk group-hover:text-white') + '">' + escapeHtml(st.text) + '</span>' +
+                  '<span class="shrink-0 inline-flex items-center gap-1 text-[11px] ' + (isOpen ? 'text-indigo-300' : 'text-khrMuted group-hover:text-khrSoft') + ' pt-0.5">' +
+                    '<span class="hidden sm:inline">' + (isOpen ? 'Скрыть' : 'Подробнее') + '</span>' +
+                    '<svg class="w-3.5 h-3.5 transition-transform duration-200 ' + (isOpen ? 'rotate-180' : '') + '" viewBox="0 0 24 24" fill="none">' +
+                      '<path d="M6 9l6 6 6-6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>' +
+                    '</svg>' +
+                  '</span>' +
+                '</button>' +
+              '</div>' +
+              (isOpen
+                ? '<div class="px-3 pb-3.5 pl-11 border-t border-white/[0.06] pt-2.5 flex flex-col gap-2.5 bg-black/20">' +
+                    '<p class="text-xs sm:text-sm text-khrSoft leading-relaxed m-0">' + detailsBody + '</p>' +
+                    '<div class="flex flex-wrap items-center gap-2">' +
+                      '<button type="button" data-ask-step-q="' + q.id + '" data-ask-step-s="' + st.id + '" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-500/15 hover:bg-indigo-500/25 border border-indigo-400/30 text-xs font-medium text-indigo-200 transition">' +
+                        '<span>💬 Разобрать шаг подробнее в чате</span>' +
+                      '</button>' +
+                    '</div>' +
+                  '</div>'
+                : '') +
+            '</div>';
           }).join('');
 
           card.innerHTML =
@@ -1446,6 +1609,29 @@
       });
 
       document.getElementById('quests-list').addEventListener('click', function (e) {
+        var toggleBtn = e.target.closest('[data-toggle-step]');
+        if (toggleBtn) {
+          var stepId = toggleBtn.getAttribute('data-toggle-step');
+          expandedSteps[stepId] = !expandedSteps[stepId];
+          renderQuests();
+          return;
+        }
+
+        var askBtn = e.target.closest('[data-ask-step-q]');
+        if (askBtn) {
+          var qId = askBtn.getAttribute('data-ask-step-q');
+          var sId = askBtn.getAttribute('data-ask-step-s');
+          var quest = state.quests.find(function (item) { return item.id === qId; });
+          var step = quest && quest.steps.find(function (s) { return s.id === sId; });
+          if (quest && step) {
+            switchTab('chat');
+            var inputEl = document.getElementById('chat-input');
+            inputEl.value = 'Разбери подробно шаг «' + step.text + '» из квеста «' + quest.title + '»: как лучше сделать, на что обратить внимание и с чего начать?';
+            sendMessage();
+          }
+          return;
+        }
+
         var delBtn = e.target.closest('[data-del-quest]');
         if (!delBtn) return;
         var id = delBtn.getAttribute('data-del-quest');
@@ -1465,14 +1651,14 @@
         if (!val) return;
         var q = state.quests.find(function (item) { return item.id === qId; });
         if (q) {
-          q.steps.push({ id: uid('step'), text: val, done: false });
+          q.steps.push({ id: uid('step'), text: val, details: '', done: false });
           saveState();
           renderQuests();
           showToast('Новый шаг добавлен');
         }
       });
 
-      /* ================= ВКЛАДКА «БАЗА ЗНАНИЙ И СЕМАНТИЧЕСКИЙ ГРАФ (CANVAS)» ================= */
+      /* ================= ВКЛАДКА «БАЗА ЗНАНИЙ И ГРАФ» ================= */
       var graphCanvas = document.getElementById('kb-graph-canvas');
       var graphCtx = graphCanvas ? graphCanvas.getContext('2d') : null;
       var graphNodes = [];
@@ -1483,28 +1669,20 @@
 
       function buildGraphData() {
         var oldCoords = {};
-        graphNodes.forEach(function (n) {
-          oldCoords[n.id] = { x: n.x, y: n.y };
-        });
+        graphNodes.forEach(function (n) { oldCoords[n.id] = { x: n.x, y: n.y }; });
 
         var items = [];
         state.knowledge.forEach(function (note) {
           items.push({
-            id: note.id,
-            kind: 'note',
-            title: note.title,
-            category: note.category || 'Личное',
-            summary: note.summary,
-            tags: (note.tags || []).map(String),
-            rawObj: note
+            id: note.id, kind: 'note', title: note.title,
+            category: note.category || 'Личное', summary: note.summary,
+            tags: (note.tags || []).map(String), rawObj: note
           });
         });
         state.quests.forEach(function (q) {
           var doneCount = q.steps.filter(function (s) { return s.done; }).length;
           items.push({
-            id: q.id,
-            kind: 'quest',
-            title: q.title,
+            id: q.id, kind: 'quest', title: q.title,
             category: q.category || 'Личное',
             summary: 'Квест: выполнено ' + doneCount + ' из ' + q.steps.length + ' шагов.',
             tags: [q.category || 'Личное'].concat(q.title.split(/\s+/).filter(function (w) { return w.length > 4; }).slice(0, 2)),
@@ -1522,8 +1700,7 @@
           return Object.assign({}, it, {
             x: prev ? prev.x : w / 2 + Math.cos(angle) * r,
             y: prev ? prev.y : h / 2 + Math.sin(angle) * r,
-            vx: 0,
-            vy: 0
+            vx: 0, vy: 0
           });
         });
 
@@ -1552,7 +1729,6 @@
         for (var i = 0; i < graphNodes.length; i++) {
           var n1 = graphNodes[i];
           if (draggedNode && draggedNode.id === n1.id) continue;
-
           n1.vx += (cx - n1.x) * 0.004;
           n1.vy += (cy - n1.y) * 0.004;
 
@@ -1574,8 +1750,7 @@
           var dx = edge.target.x - edge.source.x;
           var dy = edge.target.y - edge.source.y;
           var dist = Math.sqrt(dx * dx + dy * dy) || 1;
-          var targetDist = 115;
-          var pull = (dist - targetDist) * 0.006;
+          var pull = (dist - 115) * 0.006;
           if (!draggedNode || draggedNode.id !== edge.source.id) {
             edge.source.vx += (dx / dist) * pull;
             edge.source.vy += (dy / dist) * pull;
@@ -1590,10 +1765,8 @@
           if (draggedNode && draggedNode.id === n.id) return;
           n.vx *= 0.84;
           n.vy *= 0.84;
-          n.x += n.vx;
-          n.y += n.vy;
-          n.x = Math.max(42, Math.min(w - 42, n.x));
-          n.y = Math.max(36, Math.min(h - 36, n.y));
+          n.x = Math.max(42, Math.min(w - 42, n.x + n.vx));
+          n.y = Math.max(36, Math.min(h - 36, n.y + n.vy));
         });
       }
 
@@ -1612,7 +1785,6 @@
         graphCtx.save();
         graphCtx.scale(dpr, dpr);
         graphCtx.clearRect(0, 0, w, h);
-
         graphCtx.translate(w / 2, h / 2);
         graphCtx.scale(graphZoom, graphZoom);
         graphCtx.translate(-w / 2, -h / 2);
@@ -1661,19 +1833,13 @@
         requestAnimationFrame(graphLoop);
       }
 
-      function resizeGraphCanvas() {
-        drawGraph();
-      }
+      function resizeGraphCanvas() { drawGraph(); }
 
       function getCanvasPoint(clientX, clientY) {
         var rect = graphCanvas.getBoundingClientRect();
-        var x = clientX - rect.left;
-        var y = clientY - rect.top;
-        var w = rect.width;
-        var h = rect.height;
         return {
-          x: (x - w / 2) / graphZoom + w / 2,
-          y: (y - h / 2) / graphZoom + h / 2
+          x: (clientX - rect.left - rect.width / 2) / graphZoom + rect.width / 2,
+          y: (clientY - rect.top - rect.height / 2) / graphZoom + rect.height / 2
         };
       }
 
@@ -1712,12 +1878,8 @@
 
       if (graphCanvas) {
         graphCanvas.addEventListener('pointerdown', function (e) {
-          var pt = getCanvasPoint(e.clientX, e.clientY);
-          var hit = findNodeAt(pt);
-          if (hit) {
-            draggedNode = hit;
-            selectGraphNode(hit);
-          }
+          var hit = findNodeAt(getCanvasPoint(e.clientX, e.clientY));
+          if (hit) { draggedNode = hit; selectGraphNode(hit); }
         });
         window.addEventListener('pointermove', function (e) {
           if (!draggedNode) return;
@@ -1725,29 +1887,16 @@
           draggedNode.x = pt.x;
           draggedNode.y = pt.y;
         });
-        window.addEventListener('pointerup', function () {
-          draggedNode = null;
-        });
+        window.addEventListener('pointerup', function () { draggedNode = null; });
       }
 
-      document.getElementById('btn-graph-zoom-in').addEventListener('click', function () {
-        graphZoom = Math.min(1.8, graphZoom + 0.15);
-      });
-      document.getElementById('btn-graph-zoom-out').addEventListener('click', function () {
-        graphZoom = Math.max(0.6, graphZoom - 0.15);
-      });
-      document.getElementById('btn-graph-reset').addEventListener('click', function () {
-        graphZoom = 1;
-        buildGraphData();
-      });
-
+      document.getElementById('btn-graph-zoom-in').addEventListener('click', function () { graphZoom = Math.min(1.8, graphZoom + 0.15); });
+      document.getElementById('btn-graph-zoom-out').addEventListener('click', function () { graphZoom = Math.max(0.6, graphZoom - 0.15); });
+      document.getElementById('btn-graph-reset').addEventListener('click', function () { graphZoom = 1; buildGraphData(); });
       document.getElementById('btn-graph-open-full').addEventListener('click', function () {
         if (!selectedGraphNode) return;
-        if (selectedGraphNode.kind === 'quest') {
-          switchTab('quests');
-        } else {
-          openNoteModal(selectedGraphNode.id);
-        }
+        if (selectedGraphNode.kind === 'quest') switchTab('quests');
+        else openNoteModal(selectedGraphNode.id);
       });
 
       function renderKnowledge() {
@@ -1826,11 +1975,9 @@
       });
 
       document.getElementById('kb-search').addEventListener('input', renderKnowledge);
-
       document.getElementById('kb-cards-list').addEventListener('click', function (e) {
         var card = e.target.closest('[data-open-note]');
-        if (!card) return;
-        openNoteModal(card.getAttribute('data-open-note'));
+        if (card) openNoteModal(card.getAttribute('data-open-note'));
       });
 
       function openNoteModal(noteId) {
@@ -1846,7 +1993,6 @@
         document.getElementById('modal-note-files').innerHTML = (note.files || []).map(function (f) {
           return '<span class="px-2.5 py-0.5 rounded-md text-xs bg-indigo-500/15 border border-indigo-400/25 text-indigo-200">📎 ' + escapeHtml(f) + '</span>';
         }).join('');
-
         var modal = document.getElementById('modal-note');
         modal.classList.remove('hidden');
         modal.classList.add('flex');
@@ -1858,7 +2004,7 @@
         modal.classList.remove('flex');
       });
 
-      /* ================= МОДАЛЬНОЕ ОКНО: НОВЫЙ КВЕСТ ВРУЧНУЮ ================= */
+      /* ================= МОДАЛЬНЫЕ ОКНА: КВЕСТ И НАСТРОЙКИ ================= */
       document.getElementById('btn-open-new-quest').addEventListener('click', function () {
         var m = document.getElementById('modal-new-quest');
         m.classList.remove('hidden');
@@ -1885,7 +2031,7 @@
           title: title,
           category: category,
           createdAt: 'Только что',
-          steps: stepsRaw.map(function (s) { return { id: uid('step'), text: s, done: false }; })
+          steps: stepsRaw.map(function (s) { return { id: uid('step'), text: s, details: '', done: false }; })
         });
 
         document.getElementById('nq-title').value = '';
@@ -1899,7 +2045,6 @@
         showToast('Новый квест создан');
       });
 
-      /* ================= МОДАЛЬНОЕ ОКНО: НАСТРОЙКИ API ================= */
       function syncSettingsView() {
         var checked = document.querySelector('input[name="ai-mode"]:checked');
         var mode = checked ? checked.value : 'groq';
@@ -1911,11 +2056,10 @@
           r.checked = (r.value === state.settings.mode);
         });
         document.getElementById('inp-api-proxy').value = state.settings.proxyUrl || DEFAULT_PROXY_URL;
-        document.getElementById('inp-api-model').value = state.settings.model || 'llama-3.3-70b-versatile';
+        document.getElementById('inp-api-model').value = state.settings.model || 'auto';
         document.getElementById('inp-api-key').value = state.settings.apiKey || '';
         document.getElementById('api-test-result').textContent = '';
         syncSettingsView();
-
         var modal = document.getElementById('modal-settings');
         modal.classList.remove('hidden');
         modal.classList.add('flex');
@@ -1931,9 +2075,7 @@
       document.getElementById('btn-status-pill').addEventListener('click', openSettingsModal);
       document.getElementById('btn-close-settings').addEventListener('click', closeSettingsModal);
       document.getElementById('btn-cancel-settings').addEventListener('click', closeSettingsModal);
-      document.querySelectorAll('input[name="ai-mode"]').forEach(function (r) {
-        r.addEventListener('change', syncSettingsView);
-      });
+      document.querySelectorAll('input[name="ai-mode"]').forEach(function (r) { r.addEventListener('change', syncSettingsView); });
 
       document.getElementById('btn-save-settings').addEventListener('click', function () {
         var checked = document.querySelector('input[name="ai-mode"]:checked');
@@ -1961,9 +2103,7 @@
         fetch(testProxy, { method: 'GET', headers: headers })
           .then(function (r) {
             return r.json().catch(function () { return {}; }).then(function (d) {
-              if (!r.ok) {
-                throw new Error(d.error || ('HTTP ' + r.status));
-              }
+              if (!r.ok) throw new Error(d.error || ('HTTP ' + r.status));
               if (d && d.ok) {
                 resEl.textContent = '✓ Соединение успешно! Сервер Groq готов.';
                 resEl.className = 'text-xs text-emerald-300';
@@ -1982,6 +2122,7 @@
         state = getDefaultState();
         selectedTag = 'Все';
         selectedGraphNode = null;
+        expandedSteps = {};
         saveState();
         updateStatusUI();
         renderChatMessages();
@@ -2009,12 +2150,8 @@
       var chatComposer = document.getElementById('chat-composer');
       var fileInput = document.getElementById('chat-file-input');
 
-      chatInput.addEventListener('focus', function () {
-        chatComposer.classList.add('khr-composer--focus');
-      });
-      chatInput.addEventListener('blur', function () {
-        chatComposer.classList.remove('khr-composer--focus');
-      });
+      chatInput.addEventListener('focus', function () { chatComposer.classList.add('khr-composer--focus'); });
+      chatInput.addEventListener('blur', function () { chatComposer.classList.remove('khr-composer--focus'); });
       chatInput.addEventListener('input', function () {
         chatInput.style.height = 'auto';
         chatInput.style.height = Math.min(chatInput.scrollHeight, 160) + 'px';
@@ -2027,9 +2164,7 @@
       });
 
       document.getElementById('btn-send').addEventListener('click', sendMessage);
-      document.getElementById('btn-attach').addEventListener('click', function () {
-        fileInput.click();
-      });
+      document.getElementById('btn-attach').addEventListener('click', function () { fileInput.click(); });
       fileInput.addEventListener('change', function () {
         handleFiles(fileInput.files);
         fileInput.value = '';
@@ -2041,15 +2176,11 @@
           chatComposer.classList.add('khr-composer--drop');
         });
       });
-      chatComposer.addEventListener('dragleave', function () {
-        chatComposer.classList.remove('khr-composer--drop');
-      });
+      chatComposer.addEventListener('dragleave', function () { chatComposer.classList.remove('khr-composer--drop'); });
       chatComposer.addEventListener('drop', function (e) {
         e.preventDefault();
         chatComposer.classList.remove('khr-composer--drop');
-        if (e.dataTransfer && e.dataTransfer.files) {
-          handleFiles(e.dataTransfer.files);
-        }
+        if (e.dataTransfer && e.dataTransfer.files) handleFiles(e.dataTransfer.files);
       });
 
       document.getElementById('chat-prompts').addEventListener('click', function (e) {
@@ -2078,7 +2209,6 @@
 
       window.addEventListener('resize', resizeGraphCanvas);
 
-      /* ================= ЗАПУСК ПРИЛОЖЕНИЯ ================= */
       window.addEventListener('load', function () {
         updateBadges();
         updateStatusUI();
