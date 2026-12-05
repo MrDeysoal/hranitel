@@ -10,8 +10,40 @@ module.exports = async function handler(req, res) {
     return res.status(400).json({ error: 'Не задан GROQ_API_KEY в Environment Variables на Vercel' });
   }
 
+  async function getAvailableModels() {
+    const r = await fetch('https://api.groq.com/openai/v1/models', {
+      headers: { 'Authorization': `Bearer ${apiKey}` }
+    });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) {
+      throw new Error(d.error?.message || `Ошибка получения списка моделей (HTTP ${r.status})`);
+    }
+    const allIds = (d.data || []).map(m => m.id);
+    const chatIds = allIds.filter(
+      id => !/whisper|guard|tts|embed|vision|orpheus|audio|speech/i.test(id)
+    );
+    chatIds.sort((a, b) => {
+      const score = (id) => {
+        if (/70b|120b|qwen|llama-4|gpt-oss/i.test(id)) return 1;
+        if (/32b|27b|17b|gemma/i.test(id)) return 2;
+        return 3;
+      };
+      return score(a) - score(b);
+    });
+    return { allIds, chatIds };
+  }
+
   if (req.method === 'GET') {
-    return res.status(200).json({ ok: true, status: 'Groq Proxy Ready' });
+    try {
+      const { chatIds } = await getAvailableModels();
+      return res.status(200).json({
+        ok: true,
+        status: 'Groq Proxy Ready',
+        models: chatIds
+      });
+    } catch (err) {
+      return res.status(502).json({ error: err.message });
+    }
   }
 
   if (req.method !== 'POST') {
@@ -29,47 +61,42 @@ module.exports = async function handler(req, res) {
         model: modelName,
         messages,
         temperature: 0.5,
-        max_tokens: 1400
+        max_tokens: 2200
       })
     });
-    const d = await r.json();
+    const d = await r.json().catch(() => ({}));
     return { ok: r.ok, status: r.status, data: d };
   }
 
   try {
     const body = typeof req.body === 'string' ? JSON.parse(req.body) : (req.body || {});
     const messages = body.messages || [];
-    let model = body.model || 'qwen/qwen3-32b';
 
-    let result = await askGroq(model, messages);
-
-    // Если модель устарела или недоступна — автоматически берём актуальную модель из аккаунта Groq
-    const errMsg = String(result.data?.error?.message || '');
-    if (!result.ok && /does not exist|decommissioned|not found|access/i.test(errMsg)) {
-      const modelsRes = await fetch('https://api.groq.com/openai/v1/models', {
-        headers: { 'Authorization': `Bearer ${apiKey}` }
+    const { allIds, chatIds } = await getAvailableModels();
+    if (!chatIds.length) {
+      return res.status(400).json({
+        error: `В вашем аккаунте Groq нет доступных чат-моделей (найдено: ${allIds.join(', ') || 'пусто'}).`
       });
-      const modelsData = await modelsRes.json();
-      const list = (modelsData.data || [])
-        .map(m => m.id)
-        .filter(id => !/whisper|guard|tts|embed|vision|orpheus/i.test(id));
+    }
 
-      const preferred =
-        list.find(id => /qwen/i.test(id)) ||
-        list.find(id => /gpt-oss-120b/i.test(id)) ||
-        list.find(id => /llama.*70b|llama-4/i.test(id)) ||
-        list[0];
+    const candidates = [];
+    if (body.model && chatIds.includes(body.model)) candidates.push(body.model);
+    for (const id of chatIds) {
+      if (!candidates.includes(id)) candidates.push(id);
+      if (candidates.length >= 4) break;
+    }
 
-      if (preferred) {
-        result = await askGroq(preferred, messages);
+    let lastResult = null;
+    for (const candidate of candidates) {
+      lastResult = await askGroq(candidate, messages);
+      if (lastResult.ok) {
+        return res.status(200).json(lastResult.data);
       }
     }
 
-    if (!result.ok) {
-      return res.status(result.status).json({ error: result.data?.error?.message || 'Ошибка Groq API' });
-    }
-
-    return res.status(200).json(result.data);
+    return res.status(lastResult?.status || 400).json({
+      error: `${lastResult?.data?.error?.message || 'Ошибка Groq API'} (проверены модели: ${candidates.join(', ')})`
+    });
   } catch (err) {
     return res.status(500).json({ error: err.message || 'Внутренняя ошибка сервера' });
   }
