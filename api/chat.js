@@ -16,16 +16,16 @@ module.exports = async function handler(req, res) {
     });
     const d = await r.json().catch(() => ({}));
     if (!r.ok) {
-      throw new Error(d.error?.message || `Ошибка получения списка моделей (HTTP ${r.status})`);
+      throw new Error(d.error?.message || `Ошибка списка моделей (HTTP ${r.status})`);
     }
     const allIds = (d.data || []).map(m => m.id);
     const chatIds = allIds.filter(
-      id => !/whisper|guard|tts|embed|vision|orpheus|audio|speech/i.test(id)
+      id => !/whisper|guard|tts|embed|vision|orpheus|audio|speech|safeguard/i.test(id)
     );
     chatIds.sort((a, b) => {
       const score = (id) => {
-        if (/70b|120b|qwen|llama-4|gpt-oss/i.test(id)) return 1;
-        if (/32b|27b|17b|gemma/i.test(id)) return 2;
+        if (/70b|120b|llama-4|gpt-oss|kimi/i.test(id)) return 1;
+        if (/qwen|32b|27b|17b|gemma/i.test(id)) return 2;
         return 3;
       };
       return score(a) - score(b);
@@ -60,8 +60,8 @@ module.exports = async function handler(req, res) {
       body: JSON.stringify({
         model: modelName,
         messages,
-        temperature: 0.5,
-        max_tokens: 2200
+        temperature: 0.45,
+        max_tokens: 2800
       })
     });
     const d = await r.json().catch(() => ({}));
@@ -70,7 +70,7 @@ module.exports = async function handler(req, res) {
 
   try {
     const body = typeof req.body === 'string' ? JSON.parse(req.body) : (req.body || {});
-    const messages = body.messages || [];
+    const messages = Array.isArray(body.messages) ? body.messages : [];
 
     const { allIds, chatIds } = await getAvailableModels();
     if (!chatIds.length) {
@@ -80,7 +80,9 @@ module.exports = async function handler(req, res) {
     }
 
     const candidates = [];
-    if (body.model && chatIds.includes(body.model)) candidates.push(body.model);
+    if (body.model && body.model !== 'auto' && chatIds.includes(body.model)) {
+      candidates.push(body.model);
+    }
     for (const id of chatIds) {
       if (!candidates.includes(id)) candidates.push(id);
       if (candidates.length >= 4) break;
@@ -95,7 +97,7 @@ module.exports = async function handler(req, res) {
     }
 
     return res.status(lastResult?.status || 400).json({
-      error: `${lastResult?.data?.error?.message || 'Ошибка Groq API'} (проверены модели: ${candidates.join(', ')})`
+      error: `${lastResult?.data?.error?.message || 'Ошибка Groq API'} (проверены: ${candidates.join(', ')})`
     });
   } catch (err) {
     return res.status(500).json({ error: err.message || 'Внутренняя ошибка сервера' });
