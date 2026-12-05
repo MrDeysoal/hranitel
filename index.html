@@ -68,7 +68,6 @@
         var(--khr-bg);
     }
 
-    /* Текстура шума из оригинального интерфейса */
     body::after {
       content: "";
       position: fixed;
@@ -160,7 +159,6 @@
     .khr-typing i:nth-child(2) { animation-delay: 160ms; }
     .khr-typing i:nth-child(3) { animation-delay: 320ms; }
 
-    /* Скроллбар */
     .khr-scroll::-webkit-scrollbar {
       width: 6px;
       height: 6px;
@@ -176,7 +174,6 @@
       background: rgba(255, 255, 255, 0.28);
     }
 
-    /* Кастомный чекбокс */
     .khr-check {
       appearance: none;
       -webkit-appearance: none;
@@ -263,7 +260,7 @@
       <div class="flex items-center gap-2">
         <button type="button" id="btn-status-pill" class="px-3 py-1.5 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] border border-white/10 transition flex items-center gap-2 text-xs sm:text-sm text-khrSoft" title="Статус подключения нейросети">
           <span id="status-dot" class="w-2 h-2 rounded-full bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.7)]"></span>
-          <span id="status-label" class="max-w-[140px] sm:max-w-[200px] truncate">GigaChat подключён</span>
+          <span id="status-label" class="max-w-[140px] sm:max-w-[200px] truncate">Groq ИИ подключён</span>
         </button>
         <button type="button" id="btn-open-settings" class="p-2 sm:px-3 sm:py-1.5 rounded-xl bg-white/[0.06] hover:bg-white/[0.11] border border-white/15 text-khrInk text-xs sm:text-sm font-medium transition flex items-center gap-1.5" aria-label="Настройки API">
           <svg class="w-4 h-4 text-khrSoft" viewBox="0 0 24 24" fill="none">
@@ -299,7 +296,7 @@
     <section id="view-chat" class="flex-1 flex flex-col items-center justify-start px-4 sm:px-6 pt-10 sm:pt-16 pb-12">
       <div id="chat-shell" class="w-full max-w-[740px] flex flex-col items-center gap-7 sm:gap-9 transition-all">
 
-        <!-- Фирменный заголовок как в исходном коде -->
+        <!-- Фирменный заголовок -->
         <header id="chat-hero-brand" class="flex flex-col items-center gap-4 khr-anim-rise">
           <h1 id="chat-hero-title" class="m-0 font-semibold text-center text-khrInk tracking-[-0.035em] leading-[1.04] transition-all duration-500 text-4xl sm:text-6xl">
             Хранитель
@@ -486,7 +483,7 @@
       <div class="flex items-start justify-between gap-4 pb-4 border-b border-white/10">
         <div>
           <h3 class="text-lg sm:text-xl font-semibold text-khrInk">Настройки API</h3>
-          <p class="text-xs sm:text-sm text-khrMuted mt-1">Управление подключением GigaChat и локальными данными</p>
+          <p class="text-xs sm:text-sm text-khrMuted mt-1">Управление подключением Groq ИИ и локальными данными</p>
         </div>
         <button type="button" id="btn-close-settings" class="p-2 rounded-xl hover:bg-white/10 text-khrMuted hover:text-khrInk transition" aria-label="Закрыть">
           <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none">
@@ -499,13 +496,13 @@
         <!-- Выбор режима -->
         <div class="grid grid-cols-1 gap-2.5">
           <label class="p-3.5 rounded-2xl khr-glass cursor-pointer flex items-start gap-3 hover:border-indigo-400/40 transition">
-            <input type="radio" name="ai-mode" value="gigachat" class="mt-1 accent-indigo-400">
+            <input type="radio" name="ai-mode" value="groq" class="mt-1 accent-indigo-400">
             <div class="flex-1">
               <div class="flex items-center gap-2 flex-wrap">
-                <span class="text-sm font-medium text-khrInk">GigaChat API (Сбер) через прокси</span>
+                <span class="text-sm font-medium text-khrInk">Groq API (Llama 3.3 / Qwen) через сервер</span>
                 <span class="px-2 py-0.5 rounded-md text-[11px] bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">По умолчанию</span>
               </div>
-              <p class="text-xs text-khrMuted mt-1">Работает через ваш персональный прокси-сервер с предустановленным ключом.</p>
+              <p class="text-xs text-khrMuted mt-1">Мгновенная нейросеть через серверный маршрут Vercel <code class="text-indigo-300">/api/chat</code>.</p>
             </div>
           </label>
 
@@ -518,125 +515,35 @@
           </label>
         </div>
 
-        <!-- Параметры GigaChat -->
-        <div id="settings-gigachat-box" class="p-4 rounded-2xl bg-white/[0.03] border border-white/10 flex flex-col gap-3.5">
+        <!-- Параметры Groq -->
+        <div id="settings-groq-box" class="p-4 rounded-2xl bg-white/[0.03] border border-white/10 flex flex-col gap-3.5">
           <div>
-            <label class="block text-xs font-medium text-khrSoft mb-1.5">URL серверного прокси или маршрута API</label>
-            <input id="inp-giga-proxy" type="text" placeholder="/api/gigachat" class="w-full px-3.5 py-2.5 rounded-xl bg-[#131416] border border-white/15 focus:border-indigo-400/60 outline-none text-sm text-khrInk">
+            <label class="block text-xs font-medium text-khrSoft mb-1.5">Маршрут серверного API</label>
+            <input id="inp-api-proxy" type="text" placeholder="/api/chat" class="w-full px-3.5 py-2.5 rounded-xl bg-[#131416] border border-white/15 focus:border-indigo-400/60 outline-none text-sm text-khrInk">
           </div>
 
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label class="block text-xs font-medium text-khrSoft mb-1.5">Модель GigaChat</label>
-              <select id="inp-giga-model" class="w-full px-3 py-2.5 rounded-xl bg-[#131416] border border-white/15 focus:border-indigo-400/60 outline-none text-sm text-khrInk">
-                <option value="GigaChat">GigaChat</option>
-                <option value="GigaChat-Pro">GigaChat-Pro</option>
-                <option value="GigaChat-Max">GigaChat-Max</option>
+              <label class="block text-xs font-medium text-khrSoft mb-1.5">Модель ИИ</label>
+              <select id="inp-api-model" class="w-full px-3 py-2.5 rounded-xl bg-[#131416] border border-white/15 focus:border-indigo-400/60 outline-none text-sm text-khrInk">
+                <option value="llama-3.3-70b-versatile">Llama 3.3 70B (Рекомендуемая)</option>
+                <option value="qwen/qwen3-32b">Qwen 3 32B (Отличный русский)</option>
+                <option value="llama-3.1-8b-instant">Llama 3.1 8B (Сверхбыстрая)</option>
               </select>
             </div>
             <div>
-              <label class="block text-xs font-medium text-khrSoft mb-1.5">Authorization Key (если не задан в ENV)</label>
-              <input id="inp-giga-key" type="password" placeholder="GIGACHAT_KEY на сервере" class="w-full px-3.5 py-2.5 rounded-xl bg-[#131416] border border-white/15 focus:border-indigo-400/60 outline-none text-sm text-khrInk">
+              <label class="block text-xs font-medium text-khrSoft mb-1.5">Groq API Key (если не задан в Vercel)</label>
+              <input id="inp-api-key" type="password" placeholder="GROQ_API_KEY на сервере" class="w-full px-3.5 py-2.5 rounded-xl bg-[#131416] border border-white/15 focus:border-indigo-400/60 outline-none text-sm text-khrInk">
             </div>
           </div>
-          <p class="text-[11px] text-khrMuted">Маршрут <code class="text-indigo-300">/api/gigachat</code> на Vercel автоматически принимает сертификат Минцифры РФ (без ошибки 526) и берёт ключ из переменной <code class="text-indigo-300">GIGACHAT_KEY</code>.</p>
+          <p class="text-[11px] text-khrMuted">Маршрут <code class="text-indigo-300">/api/chat</code> на Vercel берёт ключ из переменной <code class="text-indigo-300">GROQ_API_KEY</code> и работает у всех пользователей по ссылке без ввода ключа.</p>
 
           <div class="flex items-center justify-between gap-3 flex-wrap pt-1">
-            <button type="button" id="btn-test-giga" class="px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/15 text-xs font-medium text-khrInk transition">
+            <button type="button" id="btn-test-api" class="px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/15 text-xs font-medium text-khrInk transition">
               Проверить соединение
             </button>
-            <span id="giga-test-result" class="text-xs text-khrMuted"></span>
+            <span id="api-test-result" class="text-xs text-khrMuted"></span>
           </div>
-
-          <!-- Готовый код для Vercel Serverless Function (api/gigachat.js) -->
-          <details class="mt-1 rounded-xl bg-[#131416] border border-white/10 p-3">
-            <summary class="text-xs font-medium text-indigo-300 cursor-pointer select-none">
-              Код для Vercel: <code class="text-khrInk">api/gigachat.js</code> (решение ошибки HTTP 526)
-            </summary>
-            <div class="mt-2.5 flex flex-col gap-2">
-              <p class="text-[11px] text-khrMuted leading-relaxed">
-                Создайте в репозитории файл <code class="text-khrSoft">api/gigachat.js</code>, вставьте код ниже и добавьте переменную <code class="text-khrSoft">GIGACHAT_KEY</code> в настройках Vercel (Environment Variables).
-              </p>
-              <div class="relative">
-                <pre id="vercel-proxy-snippet" class="p-3 rounded-lg bg-black/50 border border-white/10 text-[11px] text-khrSoft overflow-x-auto khr-scroll font-mono leading-relaxed">const https = require('node:https');
-const crypto = require('node:crypto');
-
-const agent = new https.Agent({ rejectUnauthorized: false });
-
-function sberRequest(url, options, body) {
-  return new Promise((resolve, reject) => {
-    const req = https.request(url, { ...options, agent }, (res) => {
-      let data = '';
-      res.on('data', (chunk) => (data += chunk));
-      res.on('end', () => resolve({ status: res.statusCode || 500, body: data }));
-    });
-    req.on('error', reject);
-    if (body) req.write(body);
-    req.end();
-  });
-}
-
-module.exports = async function handler(req, res) {
-  res.setHeader('Access-Control-Allow-Origin', '*');
-  res.setHeader('Access-Control-Allow-Headers', '*');
-  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
-  if (req.method === 'OPTIONS') return res.status(200).end();
-
-  const authKey = (req.headers['x-gigachat-key'] || process.env.GIGACHAT_KEY || '').trim();
-  if (!authKey) {
-    return res.status(400).json({ error: 'Не задан GIGACHAT_KEY в переменных окружения Vercel' });
-  }
-
-  try {
-    const tokenRes = await sberRequest(
-      'https://ngw.devices.sberbank.ru:9443/api/v2/oauth',
-      {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/x-www-form-urlencoded',
-          Accept: 'application/json',
-          RqUID: crypto.randomUUID(),
-          Authorization: 'Basic ' + authKey,
-        },
-      },
-      'scope=GIGACHAT_API_PERS'
-    );
-
-    const tokenData = JSON.parse(tokenRes.body || '{}');
-    if (!tokenData.access_token) {
-      return res.status(tokenRes.status).json({ error: 'Ошибка токена Сбера', details: tokenData });
-    }
-
-    if (req.method === 'GET') {
-      return res.status(200).json({ ok: true, status: 'GigaChat Proxy Ready' });
-    }
-
-    const payload = typeof req.body === 'string' ? req.body : JSON.stringify(req.body || {});
-    const chatRes = await sberRequest(
-      'https://gigachat.devices.sberbank.ru/api/v2/chat/completions',
-      {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Accept: 'application/json',
-          Authorization: 'Bearer ' + tokenData.access_token,
-        },
-      },
-      payload
-    );
-
-    res.status(chatRes.status).setHeader('Content-Type', 'application/json');
-    return res.send(chatRes.body);
-  } catch (err) {
-    return res.status(502).json({ error: err.message || 'Ошибка соединения со Сбером' });
-  }
-};</pre>
-                <button type="button" id="btn-copy-vercel-code" class="mt-2 px-3 py-1.5 rounded-lg bg-indigo-500/20 hover:bg-indigo-500/30 border border-indigo-400/30 text-[11px] font-medium text-indigo-200 transition">
-                  Скопировать код api/gigachat.js
-                </button>
-              </div>
-            </div>
-          </details>
         </div>
 
         <!-- Кнопки управления -->
@@ -718,8 +625,8 @@ module.exports = async function handler(req, res) {
       'use strict';
 
       /* ================= КОНСТАНТЫ И НАСТРОЙКИ ПО УМОЛЧАНИЮ ================= */
-      var STORAGE_KEY = 'hranitel_mvp_v3';
-      var DEFAULT_PROXY_URL = '/api/gigachat';
+      var STORAGE_KEY = 'hranitel_mvp_v4';
+      var DEFAULT_PROXY_URL = '/api/chat';
 
       var SYSTEM_PROMPT = [
         'Ты — Хранитель, персональная ИИ-память. Отвечай максимально кратко, чётко и без воды на русском языке.',
@@ -733,10 +640,10 @@ module.exports = async function handler(req, res) {
       function getDefaultState() {
         return {
           settings: {
-            mode: 'gigachat',
+            mode: 'groq',
             proxyUrl: DEFAULT_PROXY_URL,
-            model: 'GigaChat',
-            authKey: ''
+            model: 'llama-3.3-70b-versatile',
+            apiKey: ''
           },
           messages: [],
           quests: [
@@ -801,15 +708,11 @@ module.exports = async function handler(req, res) {
       var selectedTag = 'Все';
       var attachedFiles = [];
       var isBusy = false;
-      var cachedToken = '';
-      var tokenExpiresAt = 0;
 
       function saveState() {
         try {
           localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-        } catch (e) {
-          // Игнорируем переполнение хранилища
-        }
+        } catch (e) {}
         updateBadges();
       }
 
@@ -865,9 +768,9 @@ module.exports = async function handler(req, res) {
       function updateStatusUI() {
         var dot = document.getElementById('status-dot');
         var label = document.getElementById('status-label');
-        if (state.settings.mode === 'gigachat') {
+        if (state.settings.mode === 'groq') {
           dot.className = 'w-2 h-2 rounded-full bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.7)]';
-          label.textContent = (state.settings.model || 'GigaChat') + ' подключён';
+          label.textContent = 'Groq ИИ подключён';
         } else {
           dot.className = 'w-2 h-2 rounded-full bg-amber-400 shadow-[0_0_8px_rgba(251,191,36,0.7)]';
           label.textContent = 'Демо-режим (офлайн)';
@@ -997,41 +900,11 @@ module.exports = async function handler(req, res) {
         renderFileChips();
       });
 
-      /* ================= ИНТЕГРАЦИЯ GIGACHAT API (VERCEL /api/gigachat + ПРОКСИ) ================= */
-      function isLegacySplitProxy(proxyUrl) {
-        return /workers\.dev/i.test(proxyUrl) || /\/(token|chat)\/?$/i.test(proxyUrl);
-      }
-
-      function fetchGigaToken(proxyUrl, authKey) {
-        if (cachedToken && Date.now() < tokenExpiresAt) {
-          return Promise.resolve(cachedToken);
-        }
-        var headers = { 'Accept': 'application/json' };
-        if (authKey) headers['X-GigaChat-Key'] = authKey;
-
-        return fetch(proxyUrl + '/token', { method: 'GET', headers: headers })
-          .then(function (r) {
-            if (!r.ok) {
-              return r.text().catch(function () { return ''; }).then(function (txt) {
-                throw new Error('Токен не получен (HTTP ' + r.status + (txt ? ': ' + txt.slice(0, 90) : '') + ')');
-              });
-            }
-            return r.json();
-          })
-          .then(function (d) {
-            var token = d && (d.access_token || d.token);
-            if (!token) throw new Error('Прокси не вернул access_token');
-            cachedToken = token;
-            var exp = Number(d.expires_at);
-            tokenExpiresAt = (isFinite(exp) && exp > Date.now()) ? exp - 30000 : Date.now() + 20 * 60 * 1000;
-            return token;
-          });
-      }
-
-      function requestGigaChatCompletion(userPrompt) {
+      /* ================= ИНТЕГРАЦИЯ GROQ API (/api/chat) ================= */
+      function requestAiCompletion(userPrompt) {
         var proxyUrl = (state.settings.proxyUrl || DEFAULT_PROXY_URL).trim().replace(/\/+$/, '') || DEFAULT_PROXY_URL;
-        var authKey = (state.settings.authKey || '').trim();
-        var modelName = state.settings.model || 'GigaChat';
+        var apiKey = (state.settings.apiKey || '').trim();
+        var modelName = state.settings.model || 'llama-3.3-70b-versatile';
 
         var history = state.messages.slice(-6).map(function (m) {
           return {
@@ -1044,68 +917,30 @@ module.exports = async function handler(req, res) {
           { role: 'user', content: userPrompt }
         ]);
 
-        var requestBody = JSON.stringify({
-          model: modelName,
-          messages: messagesPayload,
-          max_tokens: 450,
-          temperature: 0.6
-        });
+        var headers = {
+          'Content-Type': 'application/json',
+          'Accept': 'application/json'
+        };
+        if (apiKey) headers['X-Groq-Key'] = apiKey;
 
-        // 1) Единый серверный маршрут (например, /api/gigachat на Vercel)
-        if (!isLegacySplitProxy(proxyUrl)) {
-          var singleHeaders = {
-            'Content-Type': 'application/json',
-            'Accept': 'application/json'
-          };
-          if (authKey) singleHeaders['X-GigaChat-Key'] = authKey;
-
-          return fetch(proxyUrl, {
-            method: 'POST',
-            headers: singleHeaders,
-            body: requestBody
-          }).then(function (res) {
+        return fetch(proxyUrl, {
+          method: 'POST',
+          headers: headers,
+          body: JSON.stringify({
+            model: modelName,
+            messages: messagesPayload
+          })
+        }).then(function (res) {
+          return res.json().catch(function () { return {}; }).then(function (data) {
             if (!res.ok) {
-              return res.text().catch(function () { return ''; }).then(function (t) {
-                throw new Error('Ошибка сервера API (HTTP ' + res.status + (t ? ': ' + t.slice(0, 100) : '') + ')');
-              });
+              throw new Error(data.error || ('HTTP ' + res.status));
             }
-            return res.json();
-          }).then(function (data) {
             var reply = data && data.choices && data.choices[0] && data.choices[0].message
               ? String(data.choices[0].message.content || '').trim()
               : '';
-            if (!reply) throw new Error('Пустой ответ от GigaChat');
+            if (!reply) throw new Error('Пустой ответ от ИИ');
             return reply;
           });
-        }
-
-        // 2) Обратная совместимость со старым прокси (/token + /chat)
-        return fetchGigaToken(proxyUrl, authKey).then(function (token) {
-          var headers = {
-            'Content-Type': 'application/json',
-            'Accept': 'application/json',
-            'Authorization': 'Bearer ' + token
-          };
-          if (authKey) headers['X-GigaChat-Key'] = authKey;
-
-          return fetch(proxyUrl + '/chat', {
-            method: 'POST',
-            headers: headers,
-            body: requestBody
-          });
-        }).then(function (res) {
-          if (!res.ok) {
-            return res.text().catch(function () { return ''; }).then(function (t) {
-              throw new Error('Ошибка ответа GigaChat (HTTP ' + res.status + (t ? ': ' + t.slice(0, 90) : '') + ')');
-            });
-          }
-          return res.json();
-        }).then(function (data) {
-          var reply = data && data.choices && data.choices[0] && data.choices[0].message
-            ? String(data.choices[0].message.content || '').trim()
-            : '';
-          if (!reply) throw new Error('Пустой ответ от GigaChat');
-          return reply;
         });
       }
 
@@ -1145,7 +980,7 @@ module.exports = async function handler(req, res) {
         var cat = normalizeCategory('', userText);
         var tags = [cat];
         var lowAll = (userText + ' ' + replyText).toLowerCase();
-        if (/ии|нейросет|gigachat|gpt|llm/.test(lowAll)) tags.push('ИИ');
+        if (/ии|нейросет|groq|llama|gpt|llm/.test(lowAll)) tags.push('ИИ');
         if (/python|код|разработ|mvp/.test(lowAll)) tags.push('Разработка');
         if (/экзамен|защит|презентац/.test(lowAll)) tags.push('Подготовка');
         if (files && files.length) tags.push('Документы');
@@ -1165,8 +1000,10 @@ module.exports = async function handler(req, res) {
       }
 
       function parseBotResponse(rawReply, userText, files) {
-        var match = rawReply.match(/<hranitel_data>([\s\S]*?)<\/hranitel_data>/i);
-        var displayText = rawReply.replace(/<hranitel_data>[\s\S]*?<\/hranitel_data>/gi, '').trim();
+        // Убираем возможные теги размышлений <think>...</think> у моделей Qwen
+        var cleanedReply = rawReply.replace(/<think>[\s\S]*?<\/think>/gi, '').trim();
+        var match = cleanedReply.match(/<hranitel_data>([\s\S]*?)<\/hranitel_data>/i);
+        var displayText = cleanedReply.replace(/<hranitel_data>[\s\S]*?<\/hranitel_data>/gi, '').trim();
 
         if (match && match[1]) {
           try {
@@ -1189,14 +1026,12 @@ module.exports = async function handler(req, res) {
               };
               return { displayText: displayText || meta.summary, meta: meta };
             }
-          } catch (e) {
-            // Переходим к фолбэку при невалидном JSON
-          }
+          } catch (e) {}
         }
 
         return {
-          displayText: displayText || rawReply,
-          meta: fallbackExtractMeta(displayText || rawReply, userText, files)
+          displayText: displayText || cleanedReply,
+          meta: fallbackExtractMeta(displayText || cleanedReply, userText, files)
         };
       }
 
@@ -1414,29 +1249,10 @@ module.exports = async function handler(req, res) {
         }
 
         var actionPromise;
-        if (state.settings.mode === 'gigachat') {
-          var isLocalOrPreview = window.location.protocol === 'file:' || window.location.protocol === 'about:' || window.location.protocol === 'blob:';
-          if (isLocalOrPreview && (state.settings.proxyUrl || DEFAULT_PROXY_URL).indexOf('/') === 0) {
-            actionPromise = new Promise(function (resolve) {
-              setTimeout(function () {
-                showToast('Локальный предпросмотр: использован демо-режим');
-                resolve(buildOfflineDemoResponse(userDisplay, currentFiles));
-              }, 450);
-            });
-          } else {
-            actionPromise = requestGigaChatCompletion(promptForAi)
-              .then(function (rawReply) {
-                return parseBotResponse(rawReply, userDisplay, currentFiles);
-              })
-              .catch(function (err) {
-                var errMsg = err && err.message ? err.message : '';
-                if (/HTTP 404|Failed to fetch/i.test(errMsg) && (state.settings.proxyUrl || DEFAULT_PROXY_URL).indexOf('/') === 0) {
-                  showToast('Сервер /api/gigachat не найден — включён демо-режим');
-                  return buildOfflineDemoResponse(userDisplay, currentFiles);
-                }
-                throw err;
-              });
-          }
+        if (state.settings.mode === 'groq') {
+          actionPromise = requestAiCompletion(promptForAi).then(function (rawReply) {
+            return parseBotResponse(rawReply, userDisplay, currentFiles);
+          });
         } else {
           actionPromise = new Promise(function (resolve) {
             setTimeout(function () {
@@ -1492,11 +1308,11 @@ module.exports = async function handler(req, res) {
           showToast('Создан квест и запись в Базе знаний');
         }).catch(function (err) {
           if (typingEl.parentNode) typingEl.parentNode.removeChild(typingEl);
-          var msg = err && err.message ? err.message : 'Не удалось получить ответ от прокси GigaChat.';
+          var msg = err && err.message ? err.message : 'Не удалось получить ответ от сервера ИИ.';
           state.messages.push({
             id: uid('msg'),
             role: 'error',
-            text: 'Не удалось связаться с GigaChat (' + msg + '). Вы можете переключиться на автономный режим:'
+            text: 'Ошибка подключения к Groq (' + msg + '). Вы можете переключиться на автономный режим:'
           });
           isBusy = false;
           document.getElementById('chat-composer').classList.remove('khr-composer--busy');
@@ -2081,18 +1897,18 @@ module.exports = async function handler(req, res) {
       /* ================= МОДАЛЬНОЕ ОКНО: НАСТРОЙКИ API ================= */
       function syncSettingsView() {
         var checked = document.querySelector('input[name="ai-mode"]:checked');
-        var mode = checked ? checked.value : 'gigachat';
-        document.getElementById('settings-gigachat-box').classList.toggle('hidden', mode !== 'gigachat');
+        var mode = checked ? checked.value : 'groq';
+        document.getElementById('settings-groq-box').classList.toggle('hidden', mode !== 'groq');
       }
 
       function openSettingsModal() {
         document.querySelectorAll('input[name="ai-mode"]').forEach(function (r) {
           r.checked = (r.value === state.settings.mode);
         });
-        document.getElementById('inp-giga-proxy').value = state.settings.proxyUrl || DEFAULT_PROXY_URL;
-        document.getElementById('inp-giga-model').value = state.settings.model || 'GigaChat';
-        document.getElementById('inp-giga-key').value = state.settings.authKey || '';
-        document.getElementById('giga-test-result').textContent = '';
+        document.getElementById('inp-api-proxy').value = state.settings.proxyUrl || DEFAULT_PROXY_URL;
+        document.getElementById('inp-api-model').value = state.settings.model || 'llama-3.3-70b-versatile';
+        document.getElementById('inp-api-key').value = state.settings.apiKey || '';
+        document.getElementById('api-test-result').textContent = '';
         syncSettingsView();
 
         var modal = document.getElementById('modal-settings');
@@ -2116,46 +1932,40 @@ module.exports = async function handler(req, res) {
 
       document.getElementById('btn-save-settings').addEventListener('click', function () {
         var checked = document.querySelector('input[name="ai-mode"]:checked');
-        state.settings.mode = checked ? checked.value : 'gigachat';
-        state.settings.proxyUrl = (document.getElementById('inp-giga-proxy').value.trim() || DEFAULT_PROXY_URL).replace(/\/+$/, '');
-        state.settings.model = document.getElementById('inp-giga-model').value;
-        state.settings.authKey = document.getElementById('inp-giga-key').value.trim();
-        cachedToken = '';
-        tokenExpiresAt = 0;
+        state.settings.mode = checked ? checked.value : 'groq';
+        state.settings.proxyUrl = (document.getElementById('inp-api-proxy').value.trim() || DEFAULT_PROXY_URL).replace(/\/+$/, '');
+        state.settings.model = document.getElementById('inp-api-model').value;
+        state.settings.apiKey = document.getElementById('inp-api-key').value.trim();
         saveState();
         updateStatusUI();
         closeSettingsModal();
         showToast('Настройки сохранены');
       });
 
-      document.getElementById('btn-test-giga').addEventListener('click', function () {
-        var resEl = document.getElementById('giga-test-result');
-        var testProxy = (document.getElementById('inp-giga-proxy').value.trim() || DEFAULT_PROXY_URL).replace(/\/+$/, '');
-        var testKey = document.getElementById('inp-giga-key').value.trim();
+      document.getElementById('btn-test-api').addEventListener('click', function () {
+        var resEl = document.getElementById('api-test-result');
+        var testProxy = (document.getElementById('inp-api-proxy').value.trim() || DEFAULT_PROXY_URL).replace(/\/+$/, '');
+        var testKey = document.getElementById('inp-api-key').value.trim();
 
-        var checkUrl = isLegacySplitProxy(testProxy) ? testProxy + '/token' : testProxy;
-        resEl.textContent = 'Проверка ' + checkUrl + '…';
+        resEl.textContent = 'Проверка ' + testProxy + '…';
         resEl.className = 'text-xs text-khrSoft';
 
         var headers = { 'Accept': 'application/json' };
-        if (testKey) headers['X-GigaChat-Key'] = testKey;
+        if (testKey) headers['X-Groq-Key'] = testKey;
 
-        fetch(checkUrl, { method: 'GET', headers: headers })
+        fetch(testProxy, { method: 'GET', headers: headers })
           .then(function (r) {
-            if (!r.ok) {
-              return r.text().catch(function () { return ''; }).then(function (t) {
-                throw new Error('HTTP ' + r.status + (t ? ' — ' + t.slice(0, 80) : ''));
-              });
-            }
-            return r.json();
-          })
-          .then(function (d) {
-            if (d && (d.ok || d.access_token || d.token)) {
-              resEl.textContent = '✓ Соединение успешно! Сервер GigaChat готов.';
-              resEl.className = 'text-xs text-emerald-300';
-            } else {
-              throw new Error('Неожиданный ответ сервера');
-            }
+            return r.json().catch(function () { return {}; }).then(function (d) {
+              if (!r.ok) {
+                throw new Error(d.error || ('HTTP ' + r.status));
+              }
+              if (d && d.ok) {
+                resEl.textContent = '✓ Соединение успешно! Сервер Groq готов.';
+                resEl.className = 'text-xs text-emerald-300';
+              } else {
+                throw new Error('Неожиданный ответ сервера');
+              }
+            });
           })
           .catch(function (err) {
             resEl.textContent = 'Ошибка: ' + err.message;
@@ -2163,31 +1973,8 @@ module.exports = async function handler(req, res) {
           });
       });
 
-      var copyVercelBtn = document.getElementById('btn-copy-vercel-code');
-      if (copyVercelBtn) {
-        copyVercelBtn.addEventListener('click', function () {
-          var pre = document.getElementById('vercel-proxy-snippet');
-          if (!pre) return;
-          var ta = document.createElement('textarea');
-          ta.value = pre.textContent;
-          ta.style.position = 'fixed';
-          ta.style.opacity = '0';
-          document.body.appendChild(ta);
-          ta.select();
-          try {
-            document.execCommand('copy');
-            showToast('Код api/gigachat.js скопирован');
-          } catch (e) {
-            showToast('Не удалось скопировать код', true);
-          }
-          document.body.removeChild(ta);
-        });
-      }
-
       function resetAllToDefaults() {
         state = getDefaultState();
-        cachedToken = '';
-        tokenExpiresAt = 0;
         selectedTag = 'Все';
         selectedGraphNode = null;
         saveState();
