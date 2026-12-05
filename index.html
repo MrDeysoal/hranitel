@@ -761,7 +761,23 @@
       };
     });
 
-    /* === ЖИВЫЕ ТАЙМЕРЫ С ПРЕДУПРЕЖДЕНИЕМ ЗА 5–10 МИН === */
+   /* === ЖИВЫЕ ТАЙМЕРЫ С ПАУЗОЙ, СБРОСОМ И СОХРАНЕНИЕМ ПОСЛЕ F5 === */
+    var TIMERS_KEY = 'hranitel_v7_timers', lastSavedTimers = '';
+    function loadTimers() {
+      try {
+        var raw = localStorage.getItem(TIMERS_KEY);
+        var obj = raw ? JSON.parse(raw) : {};
+        return (obj && typeof obj === 'object') ? obj : {};
+      } catch (e) { return {}; }
+    }
+    function saveTimers() {
+      try {
+        var s = JSON.stringify(activeTimers);
+        if (s !== lastSavedTimers) { localStorage.setItem(TIMERS_KEY, s); lastSavedTimers = s; }
+      } catch (e) {}
+    }
+    activeTimers = loadTimers();
+
     function fmtClock(sec) {
       var s = Math.max(0, Math.floor(sec)), m = Math.floor(s / 60), r = s % 60;
       return pad(m) + ':' + pad(r);
@@ -770,31 +786,64 @@
       var q = st.quests.find(function (x) { return x.id === qId; });
       var s = q && q.steps.find(function (x) { return x.id === sId; });
       if (!s || !s.timerMin) return;
-      var total = s.timerMin * 60;
-      activeTimers[sId] = { questId:qId, stepId:sId, title:s.text, leftSec:total, totalSec:total, warnMin:s.warnMin || (s.timerMin >= 25 ? 10 : 5), warned:false, finished:false };
-      beep(1);
-      toast('⏱ Таймер на ' + s.timerMin + ' мин запущен! Напомню за ' + activeTimers[sId].warnMin + ' мин и по окончании.');
+      var total = s.timerMin * 60, wMin = s.warnMin || (s.timerMin >= 25 ? 10 : 5);
+      activeTimers[sId] = { questId:qId, stepId:sId, title:s.text, leftSec:total, totalSec:total, endAt:Date.now() + total * 1000, paused:false, warnMin:wMin, warned:false, finished:false };
+      saveTimers(); beep(1);
+      toast('⏱ Таймер на ' + s.timerMin + ' мин запущен! Напомню за ' + wMin + ' мин и по окончании.');
       renderTimersBar();
       if (tab === 'quests') renderQuests();
     }
     function renderTimersBar() {
+      saveTimers();
       var keys = Object.keys(activeTimers), bar = $('active-timers-bar');
       bar.classList.toggle('hidden', !keys.length);
       updLiveBarsWrap();
       if (!keys.length) return;
       bar.innerHTML = keys.map(function (k) {
         var t = activeTimers[k];
-        var cls = t.finished ? 'bg-rose-500/20 border-rose-400/50 text-rose-100' : (t.warned ? 'bg-amber-500/20 border-amber-400/50 text-amber-100' : 'bg-indigo-500/20 border-indigo-400/40 text-indigo-100');
-        return '<div class="inline-flex items-center gap-2 px-3 py-1 rounded-xl border text-xs ' + cls + '">' +
-          '<span>' + (t.finished ? '🔔 ВРЕМЯ ВЫШЛО:' : t.warned ? '⚠️ СКОРО СНИМАТЬ:' : '⏱') + ' <b>' + esc(t.title.slice(0,28)) + '</b> — <b>' + fmtClock(t.leftSec) + '</b></span>' +
-          '<button type="button" data-t-plus="' + k + '" class="px-1.5 py-0.5 rounded bg-black/25 hover:bg-black/40">+5м</button>' +
+        var cls = t.finished ? 'bg-rose-500/20 border-rose-400/50 text-rose-100'
+          : t.paused ? 'bg-white/[0.08] border-white/25 text-khrSoft'
+          : t.warned ? 'bg-amber-500/20 border-amber-400/50 text-amber-100'
+          : 'bg-indigo-500/20 border-indigo-400/40 text-indigo-100';
+        var icon = t.finished ? '🔔 ВРЕМЯ ВЫШЛО:' : t.paused ? '⏸ ПАУЗА:' : t.warned ? '⚠️ СКОРО СНИМАТЬ:' : '⏱';
+        return '<div class="inline-flex flex-wrap items-center gap-1.5 px-3 py-1 rounded-xl border text-xs ' + cls + '">' +
+          '<span>' + icon + ' <b>' + esc(t.title.slice(0,26)) + '</b> — <b class="font-mono">' + fmtClock(t.leftSec) + '</b></span>' +
+          (!t.finished ? '<button type="button" data-t-pause="' + k + '" class="px-2 py-0.5 rounded bg-black/30 hover:bg-black/50">' + (t.paused ? '▶ Старт' : '⏸ Пауза') + '</button>' : '') +
+          '<button type="button" data-t-reset="' + k + '" class="px-1.5 py-0.5 rounded bg-black/30 hover:bg-black/50" title="Сбросить на начальное время">↺ Сброс</button>' +
+          '<button type="button" data-t-plus="' + k + '" class="px-1.5 py-0.5 rounded bg-black/30 hover:bg-black/50">+5м</button>' +
           '<button type="button" data-t-done="' + k + '" class="px-1.5 py-0.5 rounded bg-emerald-500/30 hover:bg-emerald-500/50 text-emerald-100">✓ Готово</button>' +
-          '<button type="button" data-t-stop="' + k + '" class="px-1 hover:text-white">×</button>' +
+          '<button type="button" data-t-stop="' + k + '" class="px-1.5 py-0.5 rounded bg-rose-500/25 hover:bg-rose-500/45 text-rose-100" title="Полностью отменить таймер">✕</button>' +
         '</div>';
       }).join('');
     }
     $('active-timers-bar').onclick = function (e) {
-      var p = e.target.closest('[data-t-plus]'); if (p && activeTimers[p.dataset.tPlus]) { var t = activeTimers[p.dataset.tPlus]; t.leftSec += 300; t.finished = false; renderTimersBar(); return; }
+      var ps = e.target.closest('[data-t-pause]');
+      if (ps && activeTimers[ps.dataset.tPause]) {
+        var tp = activeTimers[ps.dataset.tPause];
+        if (!tp.paused) {
+          tp.leftSec = tp.endAt ? Math.max(0, Math.ceil((tp.endAt - Date.now()) / 1000)) : tp.leftSec;
+          tp.paused = true; tp.endAt = null;
+          toast('⏸ Таймер на паузе');
+        } else {
+          tp.paused = false; tp.endAt = Date.now() + tp.leftSec * 1000;
+          toast('▶ Таймер продолжен');
+        }
+        renderTimersBar(); if (tab === 'quests') renderQuests(); return;
+      }
+      var rs = e.target.closest('[data-t-reset]');
+      if (rs && activeTimers[rs.dataset.tReset]) {
+        var tr = activeTimers[rs.dataset.tReset];
+        tr.leftSec = tr.totalSec; tr.paused = true; tr.endAt = null; tr.warned = false; tr.finished = false;
+        renderTimersBar(); if (tab === 'quests') renderQuests();
+        toast('↺ Таймер сброшен на ' + fmtClock(tr.totalSec) + ' (пауза)'); return;
+      }
+      var p = e.target.closest('[data-t-plus]');
+      if (p && activeTimers[p.dataset.tPlus]) {
+        var t = activeTimers[p.dataset.tPlus];
+        t.leftSec += 300; t.totalSec = Math.max(t.totalSec, t.leftSec); t.finished = false;
+        if (!t.paused) t.endAt = Date.now() + t.leftSec * 1000;
+        renderTimersBar(); if (tab === 'quests') renderQuests(); return;
+      }
       var d = e.target.closest('[data-t-done]');
       if (d && activeTimers[d.dataset.tDone]) {
         var t2 = activeTimers[d.dataset.tDone];
@@ -802,21 +851,24 @@
         if (s) { s.done = true; s.doneBy = st.activeMember; s.doneAt = nowTime(); }
         delete activeTimers[d.dataset.tDone]; save(); renderTimersBar(); renderAllActive(); toast('Шаг завершён ✓'); return;
       }
-      var stp = e.target.closest('[data-t-stop]'); if (stp) { delete activeTimers[stp.dataset.tStop]; renderTimersBar(); if (tab === 'quests') renderQuests(); }
+      var stp = e.target.closest('[data-t-stop]');
+      if (stp) { delete activeTimers[stp.dataset.tStop]; renderTimersBar(); if (tab === 'quests') renderQuests(); toast('Таймер полностью сброшен'); }
     };
-    setInterval(function () {
-      var keys = Object.keys(activeTimers), changed = false;
+    function tickTimers() {
+      var keys = Object.keys(activeTimers), changed = false, now = Date.now();
       keys.forEach(function (k) {
-        var t = activeTimers[k]; if (t.finished) return;
-        t.leftSec--; changed = true;
-        var warnSec = t.warnMin * 60;
+        var t = activeTimers[k]; if (!t || t.paused || t.finished) return;
+        if (!t.endAt) t.endAt = now + (t.leftSec || 0) * 1000;
+        var left = Math.max(0, Math.ceil((t.endAt - now) / 1000));
+        if (left !== t.leftSec) { t.leftSec = left; changed = true; }
+        var warnSec = (t.warnMin || 5) * 60;
         if (!t.warned && t.totalSec > warnSec && t.leftSec <= warnSec && t.leftSec > 0) {
-          t.warned = true; beep(2);
+          t.warned = true; changed = true; beep(2);
           toast('⚠️ Осталось ' + t.warnMin + ' мин: скоро пора выключать/снимать «' + t.title + '»!');
           notifyBrowser('Скоро выключать/снимать!', 'Осталось ' + t.warnMin + ' мин: ' + t.title);
         }
         if (t.leftSec <= 0) {
-          t.leftSec = 0; t.finished = true; beep(4);
+          t.leftSec = 0; t.finished = true; t.paused = false; t.endAt = null; changed = true; beep(4);
           toast('🔔 Время вышло! Пора снимать/выключать: «' + t.title + '»', true);
           notifyBrowser('Время вышло! — Хранитель', 'Пора завершать: ' + t.title);
         }
@@ -824,10 +876,15 @@
       if (changed) {
         renderTimersBar();
         if (tab === 'quests') {
-          keys.forEach(function (k) { var el = document.querySelector('[data-live-clk="' + k + '"]'); if (el && activeTimers[k]) el.textContent = fmtClock(activeTimers[k].leftSec); });
+          keys.forEach(function (k) {
+            var el = document.querySelector('[data-live-clk="' + k + '"]');
+            if (el && activeTimers[k]) el.textContent = (activeTimers[k].paused ? '⏸ ' : '') + fmtClock(activeTimers[k].leftSec);
+          });
         }
       }
-    }, 1000);
+    }
+    setInterval(tickTimers, 1000);
+    setTimeout(function () { tickTimers(); renderTimersBar(); }, 50);
 
     /* === КАЛЕНДАРЬ И НАПОМИНАНИЯ === */
     function updLiveBarsWrap() {
