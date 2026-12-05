@@ -633,28 +633,66 @@
     $('sel-space').onchange = function () { st.activeSpaceId = this.value; save(); renderSpaceSelectors(); renderAllActive(); toast('Пространство: ' + getSpace().name); };
     $('sel-member').onchange = function () { st.activeMember = this.value; save(); renderSpaceSelectors(); toast('Вы действуете как: ' + st.activeMember); };
 
+    var editSpaceId = null;
     function renderGroupsModal() {
       var box = $('groups-list'); box.innerHTML = '';
+      var icons = ['👤','👨‍👩‍👧','💼','🎓','🏠','🚀','❤️','⭐'];
       st.spaces.forEach(function (sp) {
         var cnt = st.quests.filter(function (q) { return q.spaceId === sp.id; }).length;
         var el = document.createElement('div');
         el.className = 'p-3.5 rounded-2xl glass flex flex-col gap-2';
-        el.innerHTML =
-          '<div class="flex items-center justify-between gap-2">' +
-            '<div class="font-medium text-sm">' + sp.icon + ' ' + esc(sp.name) + ' <span class="text-xs text-khrMuted">(' + cnt + ' квестов)</span></div>' +
-            '<div class="flex gap-1.5">' +
-              '<button type="button" data-use-sp="' + sp.id + '" class="px-2.5 py-1 rounded-lg bg-indigo-500/20 text-xs text-indigo-200">' + (st.activeSpaceId === sp.id ? 'Активно ✓' : 'Открыть') + '</button>' +
-              (sp.type === 'group' ? '<button type="button" data-share-sp="' + sp.id + '" class="px-2.5 py-1 rounded-lg bg-cyan-500/20 text-xs text-cyan-200">🔗 Ссылка</button>' : '') +
-              (sp.id !== 'personal' ? '<button type="button" data-del-sp="' + sp.id + '" class="px-2 py-1 rounded-lg hover:bg-rose-500/20 text-xs text-khrMuted">🗑</button>' : '') +
-            '</div>' +
-          '</div>' +
-          (sp.type === 'group' ? '<div class="text-xs text-khrSoft flex flex-wrap items-center gap-1.5">Участники: ' + (sp.members || []).map(function (m) { return '<span class="px-2 py-0.5 rounded bg-white/[0.06]">' + esc(m) + '</span>'; }).join('') +
-            '<button type="button" data-add-mem="' + sp.id + '" class="px-2 py-0.5 rounded bg-white/10 hover:bg-white/20 text-indigo-200">+ Участник</button></div>' : '');
+        if (editSpaceId === sp.id) {
+          var iconOpts = (icons.indexOf(sp.icon) === -1 ? [sp.icon] : []).concat(icons)
+            .map(function (ic) { return '<option value="' + ic + '"' + (ic === sp.icon ? ' selected' : '') + '>' + ic + '</option>'; }).join('');
+          el.innerHTML =
+            '<form data-save-sp="' + sp.id + '" class="flex flex-col gap-2.5">' +
+              '<div class="text-xs font-semibold text-indigo-300">Редактирование пространства</div>' +
+              '<div class="grid grid-cols-4 gap-2">' +
+                '<select name="icon" class="px-2 py-1.5 rounded-xl bg-[#131416] border border-white/15 text-sm outline-none">' + iconOpts + '</select>' +
+                '<input name="name" type="text" required value="' + esc(sp.name) + '" placeholder="Название группы" class="col-span-3 px-3 py-1.5 rounded-xl bg-[#131416] border border-white/15 text-sm outline-none">' +
+              '</div>' +
+              (sp.type === 'group' ? '<div><div class="text-[11px] text-khrMuted mb-1">Участники (через запятую):</div><input name="members" type="text" value="' + esc((sp.members || []).join(', ')) + '" class="w-full px-3 py-1.5 rounded-xl bg-[#131416] border border-white/15 text-xs outline-none"></div>' : '') +
+              '<div class="flex justify-end gap-2 pt-1">' +
+                '<button type="button" data-cancel-sp="1" class="px-3 py-1 rounded-lg hover:bg-white/10 text-xs text-khrSoft">Отмена</button>' +
+                '<button type="submit" class="px-3.5 py-1 rounded-lg bg-indigo-500 hover:bg-indigo-400 text-xs font-semibold text-white">Сохранить</button>' +
+              '</div>' +
+            '</form>';
+        } else {
+          var memHtml = sp.type === 'group'
+            ? '<div class="text-xs text-khrSoft flex flex-wrap items-center gap-1.5">Участники: ' +
+              (sp.members || []).map(function (m) {
+                var rmBtn = (sp.members || []).length > 1 ? '<button type="button" data-rm-mem="' + sp.id + '|' + esc(m) + '" class="ml-1 text-khrMuted hover:text-rose-300" title="Удалить участника">×</button>' : '';
+                return '<span class="inline-flex items-center px-2 py-0.5 rounded bg-white/[0.06]">' + esc(m) + rmBtn + '</span>';
+              }).join('') +
+              '<button type="button" data-add-mem="' + sp.id + '" class="px-2 py-0.5 rounded bg-white/10 hover:bg-white/20 text-indigo-200">+ Участник</button></div>'
+            : '';
+          el.innerHTML =
+            '<div class="flex items-center justify-between gap-2 flex-wrap">' +
+              '<div class="font-medium text-sm">' + sp.icon + ' ' + esc(sp.name) + ' <span class="text-xs text-khrMuted">(' + cnt + ' квестов)</span></div>' +
+              '<div class="flex gap-1.5 flex-wrap">' +
+                '<button type="button" data-use-sp="' + sp.id + '" class="px-2.5 py-1 rounded-lg bg-indigo-500/20 text-xs text-indigo-200">' + (st.activeSpaceId === sp.id ? 'Активно ✓' : 'Открыть') + '</button>' +
+                '<button type="button" data-edit-sp="' + sp.id + '" class="px-2.5 py-1 rounded-lg bg-white/[0.08] hover:bg-white/[0.15] text-xs text-khrInk">✎ Изменить</button>' +
+                (sp.type === 'group' ? '<button type="button" data-share-sp="' + sp.id + '" class="px-2.5 py-1 rounded-lg bg-cyan-500/20 text-xs text-cyan-200">🔗 Ссылка</button>' : '') +
+                (sp.id !== 'personal' ? '<button type="button" data-del-sp="' + sp.id + '" class="px-2 py-1 rounded-lg hover:bg-rose-500/20 text-xs text-khrMuted">🗑</button>' : '') +
+              '</div>' +
+            '</div>' + memHtml;
+        }
         box.appendChild(el);
       });
     }
-    $('btn-groups').onclick = function () { renderGroupsModal(); openM('m-groups'); };
+    $('btn-groups').onclick = function () { editSpaceId = null; renderGroupsModal(); openM('m-groups'); };
     $('groups-list').onclick = function (e) {
+      var ed = e.target.closest('[data-edit-sp]'); if (ed) { editSpaceId = ed.dataset.editSp; renderGroupsModal(); return; }
+      if (e.target.closest('[data-cancel-sp]')) { editSpaceId = null; renderGroupsModal(); return; }
+      var rm = e.target.closest('[data-rm-mem]');
+      if (rm) {
+        var p = rm.dataset.rmMem.split('|'), sp0 = st.spaces.find(function (s) { return s.id === p[0]; });
+        if (sp0 && sp0.members.length > 1) {
+          sp0.members = sp0.members.filter(function (m) { return m !== p[1]; });
+          save(); renderSpaceSelectors(); renderGroupsModal(); toast('Участник удалён');
+        }
+        return;
+      }
       var u = e.target.closest('[data-use-sp]'); if (u) { st.activeSpaceId = u.dataset.useSp; save(); renderSpaceSelectors(); renderGroupsModal(); renderAllActive(); return; }
       var am = e.target.closest('[data-add-mem]');
       if (am) {
@@ -669,7 +707,7 @@
         var qs = st.quests.filter(function (q) { return q.spaceId === sp2.id; });
         var hash = '#group=' + btoa(unescape(encodeURIComponent(JSON.stringify({space:sp2, quests:qs}))));
         var url = location.origin + location.pathname + hash;
-        navigator.clipboard ? navigator.clipboard.writeText(url).then(function () { toast('Ссылка на группу скопирована! Отправьте семье/коллегам'); }) : prompt('Скопируйте ссылку:', url);
+        navigator.clipboard ? navigator.clipboard.writeText(url).then(function () { toast('Ссылка на группу скопирована!'); }) : prompt('Скопируйте ссылку:', url);
         return;
       }
       var dl = e.target.closest('[data-del-sp]');
@@ -679,6 +717,21 @@
         if (st.activeSpaceId === sid) st.activeSpaceId = 'personal';
         save(); renderSpaceSelectors(); renderGroupsModal(); renderAllActive(); toast('Группа удалена');
       }
+    };
+    $('groups-list').onsubmit = function (e) {
+      var f = e.target.closest('[data-save-sp]'); if (!f) return;
+      e.preventDefault();
+      var sp = st.spaces.find(function (s) { return s.id === f.dataset.saveSp; });
+      if (!sp) return;
+      var newName = f.elements.name.value.trim();
+      if (newName) sp.name = newName;
+      sp.icon = f.elements.icon.value || sp.icon;
+      if (sp.type === 'group' && f.elements.members) {
+        var mems = f.elements.members.value.split(',').map(function (x) { return x.trim(); }).filter(Boolean);
+        sp.members = mems.length ? mems : ['Вы'];
+      }
+      editSpaceId = null;
+      save(); renderSpaceSelectors(); renderGroupsModal(); renderAllActive(); toast('Пространство обновлено ✓');
     };
     $('f-group').onsubmit = function (e) {
       e.preventDefault();
@@ -892,7 +945,13 @@
       $('live-bars').classList.toggle('hidden', !hasT && !hasR);
     }
     function renderUpcomingBar() {
-      var due = st.reminders.filter(function (r) { var df = daysDiff(r.date); return !r.done && df <= (Number(r.leadDays) || 3); });
+      var tIso = todayIso(0);
+      var due = st.reminders.filter(function (r) {
+        var df = daysDiff(r.date);
+        if (r.done || df > (Number(r.leadDays) || 3)) return false;
+        if (df > 0 && r.snoozedDay === tIso) return false;
+        return true;
+      });
       var bar = $('upcoming-rem-bar');
       bar.classList.toggle('hidden', !due.length);
       updLiveBarsWrap();
@@ -901,13 +960,21 @@
         var df = daysDiff(r.date);
         var tag = df < 0 ? 'Просрочено' : df === 0 ? 'СЕГОДНЯ' : df === 1 ? 'ЗАВТРА' : ('Через ' + df + ' дн.');
         var cls = df <= 0 ? 'bg-emerald-500/20 border-emerald-400/45 text-emerald-100' : 'bg-amber-500/15 border-amber-400/40 text-amber-100';
+        var btn = df > 0
+          ? '<button type="button" data-rsnooze="' + r.id + '" class="px-2 py-0.5 rounded bg-black/25 hover:bg-black/45" title="Скрыть на сегодня, напомню снова ближе к дате и в сам день">Ок, помню</button>'
+          : '<button type="button" data-rdone="' + r.id + '" class="px-2 py-0.5 rounded bg-black/25 hover:bg-emerald-500/40" title="Отметить выполненным">✓ Готово</button>';
         return '<div class="inline-flex items-center gap-2 px-3 py-1 rounded-xl border text-xs ' + cls + '">' +
-          '<span>📅 <b>' + tag + '</b>: ' + esc(r.title) + (r.time ? ' (' + r.time + ')' : '') + '</span>' +
-          '<button type="button" data-rdone="' + r.id + '" class="px-1.5 py-0.5 rounded bg-black/25 hover:bg-emerald-500/40">✓</button>' +
+          '<span>📅 <b>' + tag + '</b>: ' + esc(r.title) + (r.time ? ' (' + r.time + ')' : '') + '</span>' + btn +
         '</div>';
       }).join('');
     }
     $('upcoming-rem-bar').onclick = function (e) {
+      var sn = e.target.closest('[data-rsnooze]');
+      if (sn) {
+        var rs = st.reminders.find(function (x) { return x.id === sn.dataset.rsnooze; });
+        if (rs) { rs.snoozedDay = todayIso(0); save(); renderUpcomingBar(); toast('Скрыто на сегодня — напомню снова в день события 📅'); }
+        return;
+      }
       var b = e.target.closest('[data-rdone]'); if (!b) return;
       var r = st.reminders.find(function (x) { return x.id === b.dataset.rdone; });
       if (r) { r.done = true; save(); renderUpcomingBar(); if (tab === 'calendar') renderCalendar(); toast('Напоминание выполнено ✓'); }
@@ -962,11 +1029,17 @@
       st.reminders.push({ id:uid('r'), title:title, date:date, time:$('rem-time').value, leadDays:+$('rem-lead').value, category:$('rem-cat').value, spaceId:st.activeSpaceId, done:false });
       $('rem-title').value = ''; save(); renderCalendar(); renderUpcomingBar(); toast('Напоминание добавлено в календарь');
     };
-    $('rem-list').onchange = function (e) { var b = e.target.closest('[data-rtog]'); if (b) { var r = st.reminders.find(function (x) { return x.id === b.dataset.rtog; }); if (r) { r.done = !r.done; save(); renderCalendar(); renderUpcomingBar(); } } };
-    $('rem-list').onclick = function (e) { var b = e.target.closest('[data-rdel]'); if (b) { st.reminders = st.reminders.filter(function (x) { return x.id !== b.dataset.rdel; }); save(); renderCalendar(); renderUpcomingBar(); toast('Удалено'); } };
-    $('btn-req-notif').onclick = function () {
-      if (!('Notification' in window)) return toast('Браузер не поддерживает уведомления', true);
-      Notification.requestPermission().then(function (p) { toast(p === 'granted' ? 'Уведомления включены 🔔' : 'Доступ отклонён', p !== 'granted'); });
+   $('rem-list').onchange = function (e) {
+      var b = e.target.closest('[data-rtog]'); if (!b) return;
+      var r = st.reminders.find(function (x) { return x.id === b.dataset.rtog; });
+      if (!r) return;
+      if (!r.done && daysDiff(r.date) > 0 && !confirm('Дата события (' + r.date + ') ещё не наступила. Отметить как выполненное заранее?')) {
+        b.checked = false;
+        return;
+      }
+      r.done = !r.done;
+      if (!r.done) r.snoozedDay = '';
+      save(); renderCalendar(); renderUpcomingBar();
     };
 
     /* === ФАЙЛЫ === */
