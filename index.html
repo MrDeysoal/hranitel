@@ -118,7 +118,7 @@
           <ul id="chat-chips" class="flex flex-wrap gap-2 mb-2 px-1 list-none" hidden></ul>
           <div class="flex items-end gap-2">
             <button id="btn-attach" type="button" class="w-10 h-10 rounded-xl text-khrMuted hover:text-khrInk hover:bg-white/[0.08] flex items-center justify-center text-lg" title="Прикрепить файлы">📎</button>
-            <textarea id="chat-input" rows="1" placeholder="Напишите цель, заметку, дату события (напр. «ДР мамы 15 декабря») или рецепт…" class="flex-1 py-2.5 px-1 bg-transparent border-0 outline-none resize-none text-[15px] text-khrInk placeholder:text-khrMuted max-h-36 scr"></textarea>
+            <textarea id="chat-input" rows="1" placeholder="Напишите цель, заметку, дату события или ..." class="flex-1 py-2.5 px-1 bg-transparent border-0 outline-none resize-none text-[15px] text-khrInk placeholder:text-khrMuted max-h-36 scr"></textarea>
             <button id="btn-send" type="button" class="w-10 h-10 rounded-xl bg-indigo-500/20 hover:bg-indigo-500/35 text-indigo-200 border border-indigo-400/30 flex items-center justify-center font-bold">→</button>
           </div>
           <!-- Выбор категории цели прямо под строкой ввода -->
@@ -145,10 +145,10 @@
         </div>
 
         <!-- 3 быстрых примера -->
-        <div id="chat-prompts" class="w-full grid grid-cols-1 sm:grid-cols-3 gap-2">
-          <button type="button" data-prompt="Приготовить куриные бёдра в маринаде с рисом на 4 порции с таймерами" class="p-3 rounded-2xl glass glass-h text-left flex flex-col gap-1"><span class="text-[10px] font-medium uppercase text-amber-300">⏱ Готовка с таймером</span><span class="text-xs text-khrSoft">Куриные бёдра в маринаде с рисом на 4 порции</span></button>
-          <button type="button" data-prompt="Напомни поздравить маму с днём рождения через 3 дня и купить цветы" class="p-3 rounded-2xl glass glass-h text-left flex flex-col gap-1"><span class="text-[10px] font-medium uppercase text-cyan-300">📅 Календарь</span><span class="text-xs text-khrSoft">Напомни поздравить маму с ДР через 3 дня</span></button>
-          <button type="button" data-prompt="Подготовиться к защите стартапа и экзамену по ИИ" class="p-3 rounded-2xl glass glass-h text-left flex flex-col gap-1"><span class="text-[10px] font-medium uppercase text-indigo-300">🎯 Учёба / Работа</span><span class="text-xs text-khrSoft">Подготовиться к защите стартапа и экзамену</span></button>
+       <div id="chat-prompts" class="w-full grid grid-cols-1 sm:grid-cols-3 gap-2">
+          <button type="button" data-prompt="Сделай пошаговый рецепт с таймерами: " class="p-3 rounded-2xl glass glass-h text-left flex flex-col gap-1"><span class="text-[10px] font-medium uppercase text-amber-300">🍳 Рецепт</span><span class="text-xs text-khrSoft">Разобрать блюдо по шагам</span></button>
+          <button type="button" data-prompt="Напомни " class="p-3 rounded-2xl glass glass-h text-left flex flex-col gap-1"><span class="text-[10px] font-medium uppercase text-cyan-300">📅 Напоминание</span><span class="text-xs text-khrSoft">Поставить дату в календарь</span></button>
+          <button type="button" data-prompt="Составь пошаговый план: " class="p-3 rounded-2xl glass glass-h text-left flex flex-col gap-1"><span class="text-[10px] font-medium uppercase text-indigo-300">🎯 Цель</span><span class="text-xs text-khrSoft">Разбить задачу на простые шаги</span></button>
         </div>
 
         <div id="chat-thread" class="w-full flex flex-col gap-4 max-h-[56vh] overflow-y-auto pr-1 scr" hidden></div>
@@ -1682,7 +1682,13 @@
     ['dragenter','dragover'].forEach(function (ev) { cc.addEventListener(ev, function (e) { e.preventDefault(); cc.classList.add('drop'); }); });
     cc.ondragleave = function () { cc.classList.remove('drop'); };
     cc.ondrop = function (e) { e.preventDefault(); cc.classList.remove('drop'); if (e.dataTransfer && e.dataTransfer.files) addFiles(e.dataTransfer.files); };
-    $('chat-prompts').onclick = function (e) { var b = e.target.closest('[data-prompt]'); if (b) send(b.dataset.prompt); };
+  $('chat-prompts').onclick = function (e) {
+  var b = e.target.closest('[data-prompt]');
+  if (!b) return;
+  ci.value = b.dataset.prompt;
+  ci.focus();
+  ci.selectionStart = ci.selectionEnd = ci.value.length;
+};
     $('btn-new-chat').onclick = function () { st.messages = []; save(); renderChat(); toast('Чат очищен (история сохранена)'); };
 
     window.onresize = function () { if (tab === 'graph') drawGraph(); };
