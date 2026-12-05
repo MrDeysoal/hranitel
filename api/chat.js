@@ -29,7 +29,7 @@ module.exports = async function handler(req, res) {
         model: modelName,
         messages,
         temperature: 0.5,
-        max_tokens: 600
+        max_tokens: 1400
       })
     });
     const d = await r.json();
