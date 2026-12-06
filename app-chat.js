@@ -160,13 +160,13 @@
           var diff = K.daysDiff(r.date);
           var rel = diff < 0 ? 'Просрочено' : diff === 0 ? 'Сегодня' : diff === 1 ? 'Завтра' : ('Через ' + diff + ' дн.');
           return '<div class="flex items-center justify-between gap-2.5 p-2.5 rounded-xl" style="background:var(--bg-input);border:1px solid var(--border-subtle);">' +
-            '<label class="flex items-center gap-2.5 cursor-pointer min-w-0 flex-1">' +
-              '<input type="checkbox" class="khr-check !w-4 !h-4 !min-w-[16px]" data-home-rem="' + esc(r.id) + '">' +
-              '<div class="min-w-0">' +
+            '<div class="flex items-center gap-2.5 min-w-0 flex-1">' +
+              '<input type="checkbox" class="khr-check !w-4 !h-4 !min-w-[16px] shrink-0" data-home-rem="' + esc(r.id) + '" title="Отметить выполненным">' +
+              '<button type="button" data-nav="calendar" class="min-w-0 flex-1 text-left hover:opacity-85 transition">' +
                 '<div class="text-xs sm:text-sm font-medium truncate">' + esc(sp.icon + ' ' + r.title) + '</div>' +
                 '<div class="text-[11px]" style="color:var(--ink-muted);">' + esc(rel + ' · ' + K.fmtDateShort(r.date) + (r.time ? ' · ' + r.time : '')) + '</div>' +
-              '</div>' +
-            '</label>' +
+              '</button>' +
+            '</div>' +
             '<span class="khr-xp-pill shrink-0">+15 XP</span>' +
           '</div>';
         }).join('');
@@ -951,12 +951,16 @@
       };
     }
 
-    if ($('home-upcoming-events')) {
+   if ($('home-upcoming-events')) {
       $('home-upcoming-events').onchange = function (e) {
         var cb = e.target.closest('[data-home-rem]');
         if (!cb) return;
         var r = K.state.reminders.find(function (x) { return x.id === cb.dataset.homeRem; });
         if (!r) return;
+        if (cb.checked && K.daysDiff(r.date) > 0 && !confirm('Дата события (' + K.fmtDateShort(r.date) + ') ещё не наступила. Отметить выполненным заранее?')) {
+          cb.checked = false;
+          return;
+        }
         r.done = cb.checked;
         if (r.done && !r.xpGiven) { r.xpGiven = true; K.addXp(15, 'событие выполнено'); }
         K.save();
