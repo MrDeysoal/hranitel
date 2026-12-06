@@ -1,6 +1,6 @@
 /* =========================================================
    ХРАНИТЕЛЬ — Главная, Раздельные Чаты по пространствам,
-   ИИ (Groq + Демо) и История (app-chat.js)
+   ИИ (Groq + Демо), Календарь из чата и История (app-chat.js)
    ========================================================= */
 (function () {
   'use strict';
@@ -21,19 +21,26 @@
   }
 
   function inActiveSpace(spaceId) {
-    return K.state.activeSpaceId === 'all' || (spaceId || 'personal') === K.state.activeSpaceId;
+    return !K.state.activeSpaceId || K.state.activeSpaceId === 'all' || (spaceId || 'personal') === K.state.activeSpaceId;
   }
 
   function getWriteSpaceId() {
-    if (K.state.activeSpaceId !== 'all') return K.state.activeSpaceId;
+    if (K.state.activeSpaceId && K.state.activeSpaceId !== 'all') return K.state.activeSpaceId;
     if ($('chat-target-space') && $('chat-target-space').value) return$('chat-target-space').value;
     return 'personal';
   }
 
   function getScopedMessages() {
     if (!Array.isArray(K.state.chat)) K.state.chat = [];
-    if (K.state.activeSpaceId === 'all') return K.state.chat;
-    return K.state.chat.filter(function (m) {
+    var clean = K.state.chat.filter(function (m) {
+      return m && typeof m === 'object' && typeof m.role === 'string';
+    });
+    if (clean.length !== K.state.chat.length) {
+      K.state.chat = clean;
+      K.save();
+    }
+    if (!K.state.activeSpaceId || K.state.activeSpaceId === 'all') return clean;
+    return clean.filter(function (m) {
       return (m.spaceId || 'personal') === K.state.activeSpaceId;
     });
   }
@@ -78,7 +85,7 @@
   }
 
   function inferSpaceId(hintText, fallbackId) {
-    if (K.state.activeSpaceId !== 'all') return K.state.activeSpaceId;
+    if (K.state.activeSpaceId && K.state.activeSpaceId !== 'all') return K.state.activeSpaceId;
     if (fallbackId) return fallbackId;
     var s = String(hintText || '').toLowerCase();
     var spaces = K.state.spaces || [];
@@ -201,7 +208,7 @@
   }
 
   /* =========================================================
-     2. КОМПАКТНАЯ ПОЛОСКА КВЕСТОВ СВЕРХУ В ЧАТЕ
+     2. КОМПАКТНАЯ ПОЛОСКА КВЕСТОВ СВЕРХУ В ЧАТЕ И ФАЙЛЫ
      ========================================================= */
   function renderChatMiniQuests() {
     var wrap = $('chat-mini-quests-wrap');
@@ -252,8 +259,8 @@
     K.toast('📎 Прикреплено файлов: ' + arr.length);
   }
 
-/* =========================================================
-     3. СИСТЕМНЫЙ ПРОМПТ, GROQ API И ПАРСЕР
+  /* =========================================================
+     3. СИСТЕМНЫЙ ПРОМПТ, GROQ API, КАЛЕНДАРЬ И ПАРСЕР
      ========================================================= */
   function buildSystemPrompt(writeSpaceId) {
     var targetSp = K.getSpace(writeSpaceId);
@@ -273,10 +280,10 @@
     return [
       'Ты — «Хранитель», персональная ИИ-память и умный помощник. Сегодня: ' + K.todayISO() + '. Активное пространство: ' + targetSp.name + '.',
       'ОБЯЗАТЕЛЬНЫЙ ФОРМАТ ОТВЕТА:',
-      '1) СНАЧАЛА напиши 1–3 коротких живых предложения на русском (обычным текстом, БЕЗ JSON и БЕЗ тегов).',
+      '1) СНАЧАЛА напиши 1–3 коротких живых предложения на русском (обычным текстом, БЕЗ JSON и БЕЗ тегов). Никогда не начинай ответ с <hranitel_data>.',
       '2) ВЫБОР ACTION:',
       '   - Просят добавить в календарь, напомнить, поставить дату или время (например «в календарь на 21:00», «напомни завтра») → ВСЕГДА ставь "action":"reminder" и заполняй объект "reminder":{"title":"Короткая суть из контекста","date":"YYYY-MM-DD","time":"HH:MM","warnDays":1}. Если указано только время без дня — ставь сегодняшнюю дату ' + K.todayISO() + ' и warnDays:0.',
-      '   - Просят рецепт, план или цель по шагам → ставь "action":"quest" (3–6 шагов, до 6 substeps, timerMin для времени).',
+      '   - Просят рецепт, план или цель по шагам → ставь "action":"quest" (3–6 лаконичных шагов, до 6 substeps, timerMin для времени).',
       '   - Прикрепили файл/конспект → "action":"note". Уточнение текущего квеста → "update_quest" или "update_step".',
       '3) В самом конце строго внутри <hranitel_data>...</hranitel_data> (без ```json) верни компактный JSON:',
       '{"action":"quest|update_quest|update_step|reminder|note|chat","title":"Коротко до 48 симв.","category":"Личное|Семья|Работа|Учёба","deadline":"Сегодня","summary":"Суть в 1 предложении","tags":["тег1"],"reminder":{"title":"Название события","date":"' + K.todayISO() + '","time":"21:00","warnDays":0},"steps":[{"text":"Шаг","details":"Инструкция","timerMin":0,"substeps":["Пункт 1"]}],"questions":["Быстрый ответ 1"]}',
@@ -288,7 +295,7 @@
   async function requestGroq(promptText, writeSpaceId) {
     var recent = (K.state.chat || [])
       .filter(function (m) {
-        return (m.role === 'user' || m.role === 'bot') && (m.spaceId || 'personal') === writeSpaceId;
+        return m && (m.role === 'user' || m.role === 'bot') && (m.spaceId || 'personal') === writeSpaceId;
       })
       .slice(-6)
       .map(function (m) {
@@ -544,6 +551,7 @@
       }
     };
   }
+
   /* ================= АВТОНОМНЫЙ ДЕМО-РЕЖИМ ================= */
   function buildDemoReply(userText, curFiles) {
     if (stepContext) {
@@ -569,20 +577,18 @@
     }
 
     if (/напомн|др\b|дн[её]м рожд|календар|встреч|дедлайн/i.test(userText)) {
-      var days = 3;
-      var dm = userText.match(/через\s+(\d{1,2})\s*д/i);
-      if (dm) days = Math.max(0, parseInt(dm[1], 10));
-      var dt = K.todayISO(days);
+      var cleanEv = userText.replace(/^(в\s+календарь\s+добавь|добавь\s+в\s+календарь|напомни(те)?)\s*/i, '').trim();
+      var rem = buildSafeReminder(null, cleanEv, userText, '');
       return {
-        displayText: 'Поставил напоминание в Календарь на ' + K.fmtDateShort(dt) + '. Заранее напомню за 3 дня, а за выполнение получишь +15 XP!',
+        displayText: 'Поставил напоминание в Календарь на ' + K.fmtDateShort(rem.date) + ' в ' + rem.time + '. За выполнение получишь +15 XP!',
         meta: {
           action: 'reminder',
-          title: userText.replace(/^напомни(те)?\s*/i, '').slice(0, 52),
+          title: rem.title,
           category: '',
-          deadline: K.fmtDateShort(dt),
+          deadline: K.fmtDateShort(rem.date),
           summary: 'Событие в календаре',
           tags: ['Календарь'],
-          reminder: { title: userText.replace(/^напомни(те)?\s*/i, '').slice(0, 52), date: dt, time: '14:00', warnDays: 3 },
+          reminder: rem,
           steps: [],
           questions: ['Создай ещё квест для подготовки']
         }
@@ -663,22 +669,27 @@
     if ($('chat-prompts')) $('chat-prompts').classList.toggle('hidden', hasMsgs);
     if ($('chat-footer-actions')) $('chat-footer-actions').hidden = !hasMsgs;
     if ($('chat-scope-note')) {
-      $('chat-scope-note').textContent = K.state.activeSpaceId === 'all'
+      $('chat-scope-note').textContent = (!K.state.activeSpaceId || K.state.activeSpaceId === 'all')
         ? 'Показаны запросы всех пространств · Сохраняется в Истории'
         : ('Отдельный чат пространства ' + activeSp.icon + ' ' + activeSp.name + ' · Сохраняется в Истории');
     }
 
     if (!thread) return;
     thread.hidden = !hasMsgs;
+    thread.style.display = hasMsgs ? 'flex' : 'none';
     if (!hasMsgs) {
       thread.innerHTML = '';
       return;
     }
 
     thread.innerHTML = scoped.map(function (m, idx) {
+      if (!m || typeof m !== 'object') return '';
+      if (m.files && !Array.isArray(m.files)) m.files = [];
+      if (m.questions && !Array.isArray(m.questions)) m.questions = [];
+
       var isLast = idx === scoped.length - 1;
       var msgSp = K.getSpace(m.spaceId || 'personal');
-      var showSpaceTag = K.state.activeSpaceId === 'all';
+      var showSpaceTag = !K.state.activeSpaceId || K.state.activeSpaceId === 'all';
 
       if (m.role === 'user') {
         var fHtml = (m.files && m.files.length)
@@ -735,7 +746,7 @@
         }).join('');
         replyBlock = '<div class="pt-3 mt-1 flex flex-col gap-2" style="border-top:1px solid var(--border-subtle);">' +
           (chips ? '<div class="flex flex-wrap gap-1.5">' + chips + '</div>' : '') +
-          '<form data-inline-reply="1" class="flex gap-2">' +
+          '<form data-inline-reply="1" autocomplete="off" class="flex gap-2">' +
             '<input type="text" autocomplete="off" placeholder="Ответить на вопросы ИИ вручную…" class="khr-field !py-1.5 !text-xs flex-1">' +
             '<button type="submit" class="khr-btn !py-1.5 !px-3 text-xs shrink-0">Ответить</button>' +
           '</form>' +
@@ -752,7 +763,7 @@
   }
 
   /* =========================================================
-     5. ОТПРАВКА СООБЩЕНИЯ (С ПОЛНОЙ ЗАЩИТОЙ ОТ СБОЕВ)
+     5. ОТПРАВКА СООБЩЕНИЯ
      ========================================================= */
   async function sendMessage(forcedText) {
     if (isBusy) return;
@@ -797,6 +808,7 @@
       typingEl.innerHTML = '<i></i><i></i><i></i>';
       if (thread) {
         thread.hidden = false;
+        thread.style.display = 'flex';
         thread.appendChild(typingEl);
         thread.scrollTop = thread.scrollHeight;
       }
@@ -843,12 +855,12 @@
           title: meta.reminder.title || meta.title,
           date: meta.reminder.date,
           time: meta.reminder.time || '10:00',
-          warnDays: Number(meta.reminder.warnDays != null ? meta.reminder.warnDays : 3),
+          warnDays: Number(meta.reminder.warnDays != null ? meta.reminder.warnDays : 1),
           spaceId: chosenSpaceId,
           done: false,
           xpGiven: false
         });
-        K.toast('📅 Напоминание добавлено на ' + K.fmtDateShort(meta.reminder.date));
+        K.toast('📅 Напоминание добавлено на ' + K.fmtDateShort(meta.reminder.date) + ' · ' + (meta.reminder.time || '10:00'));
       } else if (act === 'quest' && meta.steps.length) {
         createdQuestId = K.uid('q');
         var newNoteId = K.uid('n');
@@ -1008,16 +1020,14 @@
   }
 
   /* =========================================================
-     7. НАДЁЖНЫЕ ОБРАБОТЧИКИ СОБЫТИЙ
+     7. ОБРАБОТЧИКИ СОБЫТИЙ
      ========================================================= */
   function initChatEvents() {
-    // Отключаем браузерное автозаполнение (убирает белый фон при вводе)
     ['home-quick-chat-input', 'chat-input', 'quick-quest-input', 'kb-search', 'history-search'].forEach(function (id) {
       var el = $(id);
       if (el) el.setAttribute('autocomplete', 'off');
     });
 
-    // Глобальный обработчик submit (Главная + ручной ответ под вопросом ИИ)
     document.addEventListener('submit', function (e) {
       if (e.target && e.target.id === 'home-quick-chat-form') {
         e.preventDefault();
@@ -1032,7 +1042,6 @@
       }
     });
 
-    // Глобальный обработчик click (кнопка отправки в Чате, квесты, перенос пространств, подсказки)
     document.addEventListener('click', function (e) {
       if (e.target.closest('#btn-send')) {
         e.preventDefault();
@@ -1109,7 +1118,6 @@
       }
     });
 
-    // События на Главной (с защитой от досрочного закрытия)
     document.addEventListener('change', function (e) {
       var cb = e.target.closest('[data-home-rem]');
       if (!cb) return;
@@ -1125,7 +1133,6 @@
       K.refreshAll();
     });
 
-    // Поле ввода Чата (Enter и автовысота)
     var input = $('chat-input');
     var composer = $('chat-composer');
     var fileInput = $('chat-file-input');
@@ -1180,14 +1187,13 @@
 
     if ($('btn-clear-chat')) {
       $('btn-clear-chat').onclick = function () {
-        if (K.state.activeSpaceId === 'all') K.state.chat = [];
+        if (!K.state.activeSpaceId || K.state.activeSpaceId === 'all') K.state.chat = [];
         else K.state.chat = K.state.chat.filter(function (m) { return (m.spaceId || 'personal') !== K.state.activeSpaceId; });
         K.save(); K.updateBadges(); renderChat();
         K.toast('Чат очищен (запросы сохранены в Истории)');
       };
     }
 
-    // История
     if ($('history-search')) $('history-search').oninput = renderHistory;
 
     if ($('history-list')) {
