@@ -1,5 +1,6 @@
 /* =========================================================
-   ХРАНИТЕЛЬ — Часть 4: Чат, ИИ (Groq + Демо) и История
+   ХРАНИТЕЛЬ — Главная, Раздельные Чаты по пространствам,
+   ИИ (Groq + Демо) и История (app-chat.js)
    ========================================================= */
 (function () {
   'use strict';
@@ -11,12 +12,29 @@
 
   var attachedFiles = [];
   var isBusy = false;
-  var stepContext = null; // { questId, stepId, questTitle, stepText }
+  var stepContext = null;
 
   function nowLabel() {
     var d = new Date();
     var p = function (n) { return n < 10 ? '0' + n : '' + n; };
     return d.toLocaleDateString('ru-RU') + ' ' + p(d.getHours()) + ':' + p(d.getMinutes());
+  }
+
+  function inActiveSpace(spaceId) {
+    return K.state.activeSpaceId === 'all' || (spaceId || 'personal') === K.state.activeSpaceId;
+  }
+
+  function getWriteSpaceId() {
+    if (K.state.activeSpaceId !== 'all') return K.state.activeSpaceId;
+    if ($('chat-target-space') && $('chat-target-space').value) return$('chat-target-space').value;
+    return 'personal';
+  }
+
+  function getScopedMessages() {
+    if (K.state.activeSpaceId === 'all') return K.state.chat;
+    return K.state.chat.filter(function (m) {
+      return (m.spaceId || 'personal') === K.state.activeSpaceId;
+    });
   }
 
   function normSubsteps(arr) {
@@ -59,6 +77,9 @@
   }
 
   function inferSpaceId(hintText, fallbackId) {
+    // Если пользователь находится внутри конкретного пространства — сохраняем именно туда
+    if (K.state.activeSpaceId !== 'all') return K.state.activeSpaceId;
+    if (fallbackId) return fallbackId;
     var s = String(hintText || '').toLowerCase();
     var spaces = K.state.spaces;
     var findBy = function (id, rx) {
@@ -76,7 +97,7 @@
       var fmSp = findBy('family', /семь|дом/);
       if (fmSp) return fmSp.id;
     }
-    return fallbackId || (K.state.activeSpaceId !== 'all' ? K.state.activeSpaceId : 'personal');
+    return 'personal';
   }
 
   function tierByStepsCount(count) {
@@ -85,42 +106,130 @@
     return { tier: 'easy', xpBonus: 30 };
   }
 
-  /* ================= ТОП АКТИВНЫХ КВЕСТОВ ПОД ЧАТОМ ================= */
-  function renderTopQuests() {
-    var box = $('chat-top-quests');
-    if (!box) return;
-
-    var active = K.state.quests.filter(function (q) {
-      return !(q.steps.length && q.steps.every(function (s) { return s.done; }));
+  /* =========================================================
+     1. ГЛАВНАЯ СТРАНИЦА (ТОП КВЕСТОВ + СОБЫТИЯ + ПУЛЬС + ЧАТ)
+     ========================================================= */
+  function renderHome() {
+    var activeQuests = K.state.quests.filter(function (q) {
+      var notDone = !(q.steps.length && q.steps.every(function (s) { return s.done; }));
+      return notDone && inActiveSpace(q.spaceId);
     });
 
-    if (K.state.activeSpaceId !== 'all') {
-      active.sort(function (a, b) {
-        return (b.spaceId === K.state.activeSpaceId ? 1 : 0) - (a.spaceId === K.state.activeSpaceId ? 1 : 0);
-      });
+    // 1) Топ активных квестов (крупные карточки сверху)
+    var topBox = $('home-top-quests');
+    if (topBox) {
+      var top = activeQuests.slice(0, 3);
+      if (!top.length) {
+        topBox.innerHTML = '<div class="md:col-span-3 khr-card p-6 text-center text-xs sm:text-sm" style="color:var(--ink-muted);">В этом пространстве нет активных квестов — напишите цель в строку ниже!</div>';
+      } else {
+        topBox.innerHTML = top.map(function (q) {
+          var sp = K.getSpace(q.spaceId);
+          var done = q.steps.filter(function (s) { return s.done; }).length;
+          var total = q.steps.length;
+          var nextStep = q.steps.find(function (s) { return !s.done; });
+          return '<button type="button" data-open-quest="' + esc(q.id) + '" class="khr-card khr-card-hover p-4 text-left flex flex-col justify-between gap-3">' +
+            '<div>' +
+              '<div class="text-sm sm:text-[15px] font-bold leading-snug line-clamp-2">' +
+                '<span class="mr-1.5">' + esc(sp.icon) + '</span>' + esc(q.title) +
+              '</div>' +
+              (nextStep ? '<div class="text-xs mt-1.5 truncate" style="color:var(--ink-muted);">→ ' + esc(nextStep.text) + '</div>' : '') +
+            '</div>' +
+            K.renderEnergyBarHTML(done, total, { small: true }) +
+            '<div class="flex items-center justify-between gap-2 pt-0.5">' +
+              '<span class="khr-xp-pill">+' + (q.xpBonus || 70) + ' XP</span>' +
+              '<span class="text-[11px] truncate" style="color:var(--ink-muted);">' + esc(sp.name) + (q.deadline ? ' · ' + esc(q.deadline) : '') + '</span>' +
+            '</div>' +
+          '</button>';
+        }).join('');
+      }
     }
 
-    var top = active.slice(0, 3);
-    if (!top.length) {
-      box.innerHTML = '<div class="md:col-span-3 khr-card p-5 text-center text-xs sm:text-sm" style="color:var(--ink-muted);">Все текущие квесты завершены! Напишите новую цель в чат выше.</div>';
+    // 2) Ближайшие события из календаря
+    var evBox = $('home-upcoming-events');
+    if (evBox) {
+      var upcoming = K.state.reminders
+        .filter(function (r) { return !r.done && inActiveSpace(r.spaceId); })
+        .sort(function (a, b) { return (a.date + a.time).localeCompare(b.date + b.time); })
+        .slice(0, 3);
+
+      if (!upcoming.length) {
+        evBox.innerHTML = '<div class="text-xs py-4 text-center" style="color:var(--ink-muted);">Ближайших напоминаний нет. Добавьте дату в Календаре или напишите в чат.</div>';
+      } else {
+        evBox.innerHTML = upcoming.map(function (r) {
+          var sp = K.getSpace(r.spaceId);
+          var diff = K.daysDiff(r.date);
+          var rel = diff < 0 ? 'Просрочено' : diff === 0 ? 'Сегодня' : diff === 1 ? 'Завтра' : ('Через ' + diff + ' дн.');
+          return '<div class="flex items-center justify-between gap-2.5 p-2.5 rounded-xl" style="background:var(--bg-input);border:1px solid var(--border-subtle);">' +
+            '<label class="flex items-center gap-2.5 cursor-pointer min-w-0 flex-1">' +
+              '<input type="checkbox" class="khr-check !w-4 !h-4 !min-w-[16px]" data-home-rem="' + esc(r.id) + '">' +
+              '<div class="min-w-0">' +
+                '<div class="text-xs sm:text-sm font-medium truncate">' + esc(sp.icon + ' ' + r.title) + '</div>' +
+                '<div class="text-[11px]" style="color:var(--ink-muted);">' + esc(rel + ' · ' + K.fmtDateShort(r.date) + (r.time ? ' · ' + r.time : '')) + '</div>' +
+              '</div>' +
+            '</label>' +
+            '<span class="khr-xp-pill shrink-0">+15 XP</span>' +
+          '</div>';
+        }).join('');
+      }
+    }
+
+    // 3) Пульс пространства
+    var pulseBox = $('home-pulse-stats');
+    if (pulseBox) {
+      var scopedQuests = K.state.quests.filter(function (q) { return inActiveSpace(q.spaceId); });
+      var totalS = 0, doneS = 0;
+      scopedQuests.forEach(function (q) { q.steps.forEach(function (s) { totalS++; if (s.done) doneS++; }); });
+      var pct = totalS ? Math.round((doneS / totalS) * 100) : 0;
+      var notesCnt = K.state.notes.filter(function (n) { return inActiveSpace(n.spaceId); }).length;
+
+      pulseBox.innerHTML =
+        '<div class="p-2.5 rounded-xl" style="background:var(--bg-input);border:1px solid var(--border-subtle);">' +
+          '<div class="text-lg font-bold">' + activeQuests.length + '</div>' +
+          '<div class="text-[11px]" style="color:var(--ink-muted);">Квестов</div>' +
+        '</div>' +
+        '<div class="p-2.5 rounded-xl" style="background:var(--bg-input);border:1px solid var(--border-subtle);">' +
+          '<div class="text-lg font-bold" style="color:var(--accent-light);">' + pct + '%</div>' +
+          '<div class="text-[11px]" style="color:var(--ink-muted);">Шагов</div>' +
+        '</div>' +
+        '<div class="p-2.5 rounded-xl" style="background:var(--bg-input);border:1px solid var(--border-subtle);">' +
+          '<div class="text-lg font-bold">' + notesCnt + '</div>' +
+          '<div class="text-[11px]" style="color:var(--ink-muted);">Заметок</div>' +
+        '</div>';
+    }
+
+    if ($('home-chat-space-hint')) {
+      var activeSp = K.getSpace(K.state.activeSpaceId);
+      $('home-chat-space-hint').textContent = 'Откроется в Чате · ' + activeSp.icon + ' ' + activeSp.name;
+    }
+  }
+
+  /* =========================================================
+     2. КОМПАКТНАЯ ПОЛОСКА КВЕСТОВ СВЕРХУ В ЧАТЕ
+     ========================================================= */
+  function renderChatMiniQuests() {
+    var wrap = $('chat-mini-quests-wrap');
+    if (!wrap) return;
+    var active = K.state.quests.filter(function (q) {
+      return !(q.steps.length && q.steps.every(function (s) { return s.done; })) && inActiveSpace(q.spaceId);
+    }).slice(0, 5);
+
+    if (!active.length) {
+      wrap.classList.add('hidden');
+      wrap.innerHTML = '';
       return;
     }
-
-    box.innerHTML = top.map(function (q) {
-      var sp = K.getSpace(q.spaceId);
-      var done = q.steps.filter(function (s) { return s.done; }).length;
-      var total = q.steps.length;
-      return '<button type="button" data-open-quest="' + esc(q.id) + '" class="khr-card khr-card-hover p-4 text-left flex flex-col justify-between gap-3">' +
-        '<div class="text-sm sm:text-[15px] font-semibold leading-snug line-clamp-2">' +
-          '<span class="mr-1.5">' + esc(sp.icon) + '</span>' + esc(q.title) +
-        '</div>' +
-        K.renderEnergyBarHTML(done, total, { small: true }) +
-        '<div class="flex items-center justify-between gap-2 pt-0.5">' +
-          '<span class="khr-xp-pill">+' + (q.xpBonus || 50) + ' XP</span>' +
-          '<span class="text-[11px] truncate" style="color:var(--ink-muted);">' + esc(sp.name) + (q.deadline ? ' · ' + esc(q.deadline) : '') + '</span>' +
-        '</div>' +
-      '</button>';
-    }).join('');
+    wrap.classList.remove('hidden');
+    wrap.innerHTML = '<span class="text-[11px] font-semibold uppercase tracking-wider shrink-0 mr-1" style="color:var(--ink-muted);">Квесты:</span>' +
+      active.map(function (q) {
+        var sp = K.getSpace(q.spaceId);
+        var d = q.steps.filter(function (s) { return s.done; }).length;
+        var t = q.steps.length;
+        return '<button type="button" data-open-quest="' + esc(q.id) + '" class="px-3 py-1 rounded-full text-xs whitespace-nowrap shrink-0 flex items-center gap-1.5 transition hover:opacity-90" style="background:var(--bg-surface);border:1px solid var(--border);color:var(--ink-soft);">' +
+          '<span>' + esc(sp.icon) + '</span>' +
+          '<span class="max-w-[160px] truncate font-medium" style="color:var(--ink);">' + esc(q.title) + '</span>' +
+          '<span class="text-[10px] font-semibold" style="color:var(--accent-light);">' + d + '/' + t + '</span>' +
+        '</button>';
+      }).join('');
   }
 
   /* ================= ЧИПСЫ ПРИКРЕПЛЁННЫХ ФАЙЛОВ ================= */
@@ -147,12 +256,15 @@
     K.toast('📎 Прикреплено файлов: ' + arr.length);
   }
 
- /* ================= СИСТЕМНЫЙ ПРОМПТ И GROQ API ================= */
-  function buildSystemPrompt() {
-    var targetSp = K.getSpace($('chat-target-space') ?$('chat-target-space').value : K.state.activeSpaceId);
+  /* ================= СИСТЕМНЫЙ ПРОМПТ И GROQ API ================= */
+  function buildSystemPrompt(writeSpaceId) {
+    var targetSp = K.getSpace(writeSpaceId);
     var mem = [];
-    if (K.state.quests.length) {
-      mem.push('ТЕКУЩИЕ КВЕСТЫ:\n' + K.state.quests.slice(0, 3).map(function (q, i) {
+    var spaceQuests = K.state.quests.filter(function (q) { return q.spaceId === writeSpaceId; });
+    var refQuests = spaceQuests.length ? spaceQuests : K.state.quests;
+
+    if (refQuests.length) {
+      mem.push('ТЕКУЩИЕ КВЕСТЫ:\n' + refQuests.slice(0, 3).map(function (q, i) {
         return (i === 0 ? '[АКТИВНЫЙ] ' : '- ') + q.title + ': ' + q.steps.map(function (s, n) { return (n + 1) + '. ' + s.text; }).join(' | ');
       }).join('\n'));
     }
@@ -173,9 +285,11 @@
     ].join('\n');
   }
 
-  async function requestGroq(promptText) {
+  async function requestGroq(promptText, writeSpaceId) {
     var recent = K.state.chat
-      .filter(function (m) { return m.role === 'user' || m.role === 'bot'; })
+      .filter(function (m) {
+        return (m.role === 'user' || m.role === 'bot') && (m.spaceId || 'personal') === writeSpaceId;
+      })
       .slice(-6)
       .map(function (m) {
         return { role: m.role === 'bot' ? 'assistant' : 'user', content: m.role === 'bot' ? m.displayText : m.text };
@@ -183,7 +297,7 @@
 
     var payload = {
       max_tokens: 1800,
-      messages: [{ role: 'system', content: buildSystemPrompt() }].concat(recent).concat([{ role: 'user', content: promptText }])
+      messages: [{ role: 'system', content: buildSystemPrompt(writeSpaceId) }].concat(recent).concat([{ role: 'user', content: promptText }])
     };
 
     var res = await fetch('/api/chat', {
@@ -236,7 +350,6 @@
       try { return JSON.parse(txt.slice(0, lastBrace + 1)); } catch (e) {}
     }
 
-    // Восстановление оборванного JSON (если модель не дописала до конца)
     var pickStr = function (key) {
       var r = new RegExp('"' + key + '"\\s*:\\s*"((?:[^"\\\\]|\\\\.)*)"');
       var hit = txt.match(r);
@@ -294,7 +407,6 @@
         ? String(p.action).toLowerCase()
         : (steps.length ? 'quest' : 'chat');
 
-      // Если есть шаги, а ИИ ошибочно поставил "chat" — автоматически делаем квестом
       if (steps.length && act === 'chat') {
         act = stepContext ? 'update_step' : 'quest';
       }
@@ -326,7 +438,7 @@
     }
 
     var fallbackText = display.replace(/<hranitel_data>[\s\S]*$/gi, '').trim() ||
-      'Ответ ИИ оборвался на полуслове. Попробуйте отправить запрос чуть короче или нажмите «Начать новый диалог».';
+      'Ответ ИИ оборвался на полуслове. Попробуйте отправить запрос чуть короче или очистите этот чат.';
 
     return {
       displayText: fallbackText,
@@ -343,6 +455,7 @@
       }
     };
   }
+
   /* ================= АВТОНОМНЫЙ ДЕМО-РЕЖИМ ================= */
   function buildDemoReply(userText, curFiles) {
     if (stepContext) {
@@ -376,34 +489,34 @@
         displayText: 'Поставил напоминание в Календарь на ' + K.fmtDateShort(dt) + '. Заранее напомню за 3 дня, а за выполнение получишь +15 XP!',
         meta: {
           action: 'reminder',
-          title: userText.replace(/^напоминание:\s*/i, '').slice(0, 52),
-          category: inferSpaceId(userText),
+          title: userText.replace(/^напомни(те)?\s*/i, '').slice(0, 52),
+          category: '',
           deadline: K.fmtDateShort(dt),
           summary: 'Событие в календаре',
           tags: ['Календарь'],
-          reminder: { title: userText.replace(/^напоминание:\s*/i, '').slice(0, 52), date: dt, time: '14:00', warnDays: 3 },
+          reminder: { title: userText.replace(/^напомни(те)?\s*/i, '').slice(0, 52), date: dt, time: '14:00', warnDays: 3 },
           steps: [],
           questions: ['Создай ещё квест для подготовки']
         }
       };
     }
 
-    if (/курин|бедр|рис|маринад|рецепт|готов|блюд|ужин|таймер/i.test(userText)) {
+    if (/рецепт|готов|блюд|ужин|салат|оливье|курин|суп|таймер/i.test(userText)) {
+      var dish = userText.replace(/^(сделай пошаговый рецепт с таймерами:|рецепт:?)\s*/i, '').trim() || 'Домашний ужин';
       return {
-        displayText: 'Собрал кулинарный квест с граммовками в подпунктах и встроенными таймерами! Нажми ⏱ рядом с шагом, чтобы запустить отсчёт.',
+        displayText: 'Собрал пошаговый рецепт «' + dish + '» с подпунктами и таймерами. Нажми ⏱ рядом с шагом, чтобы запустить отсчёт!',
         meta: {
           action: 'quest',
-          title: 'Куриные бёдра в маринаде с рисом (4 порции)',
+          title: dish.slice(0, 50),
           category: 'Личное',
           deadline: 'Сегодня',
-          summary: 'Пошаговый рецепт на 4 порции с таймерами.',
+          summary: 'Пошаговый рецепт с таймерами.',
           tags: ['Рецепт', 'Таймер'],
           reminder: null,
           steps: normSteps([
-            { text: 'Подготовить ингредиенты на 4 порции', details: 'Отмечайте продукты по мере подготовки:', timerMin: 0, substeps: ['Куриные бёдра — 800 г', 'Рис басмати — 300 г', 'Соевый соус 3 ст. л., чеснок 3 зуб., паприка 1 ч. л.'] },
-            { text: 'Замариновать бёдра (30 мин)', details: 'Смешайте маринад, обмажьте курицу и запустите таймер.', timerMin: 30, substeps: [] },
-            { text: 'Варить рис под крышкой (15 мин)', details: 'Залейте промытый рис водой 1:1.5 и варите на тихом огне.', timerMin: 15, substeps: [] },
-            { text: 'Запечь курицу при 190°C (35 мин)', details: 'До румяной корочки; за 5 мин до конца прозвучит предупреждение.', timerMin: 35, substeps: [] }
+            { text: 'Подготовить основные ингредиенты', details: 'Выложите всё заранее на стол:', timerMin: 0, substeps: ['Основные продукты по рецепту', 'Специи, соль и масло', 'Посуда и ножи'] },
+            { text: 'Термическая обработка / варка (20 мин)', details: 'Готовьте на среднем огне и следите за таймером.', timerMin: 20, substeps: [] },
+            { text: 'Собрать блюдо и подать к столу (10 мин)', details: 'Смешайте ингредиенты, попробуйте на соль и украсьте.', timerMin: 10, substeps: [] }
           ]),
           questions: ['Пересчитай на 2 порции', 'Перенеси в пространство Семья']
         }
@@ -416,7 +529,7 @@
         meta: {
           action: 'note',
           title: (curFiles[0].name || 'Заметка из файла').slice(0, 52),
-          category: inferSpaceId(userText),
+          category: '',
           deadline: '',
           summary: 'Конспект по файлу: ' + curFiles.map(function (f) { return f.name; }).join(', '),
           tags: ['Файл', 'Конспект'],
@@ -427,13 +540,13 @@
       };
     }
 
-    var cleanTitle = userText.replace(/^(работа|учёба|личное|цель):\s*/i, '').trim().slice(0, 50) || 'Новая цель';
+    var cleanTitle = userText.replace(/^(составь пошаговый план:|работа:|учёба:|личное:|цель:)\s*/i, '').trim().slice(0, 50) || 'Новая цель';
     return {
-      displayText: 'Разложил цель «' + cleanTitle + '» на конкретные шаги с таймером. Ниже можно сразу перенести квест в нужное пространство!',
+      displayText: 'Разложил цель «' + cleanTitle + '» на конкретные шаги с таймером. Ниже можно сразу открыть квест или перенести его в другое пространство.',
       meta: {
         action: 'quest',
         title: cleanTitle,
-        category: inferSpaceId(userText),
+        category: '',
         deadline: 'На этой неделе',
         summary: 'Пошаговый план достижения цели.',
         tags: ['Цель', 'План'],
@@ -450,28 +563,42 @@
 
   /* ================= ОТРИСОВКА ЛЕНТЫ ЧАТА ================= */
   function renderChat() {
+    renderChatMiniQuests();
+
     var thread = $('chat-thread');
-    var hasMsgs = K.state.chat.length > 0;
-    if ($('chat-hero-sub-wrap')) $('chat-hero-sub-wrap').classList.toggle('hidden', hasMsgs);
+    var scoped = getScopedMessages();
+    var hasMsgs = scoped.length > 0;
+    var activeSp = K.getSpace(K.state.activeSpaceId);
+
     if ($('chat-prompts')) $('chat-prompts').classList.toggle('hidden', hasMsgs);
     if ($('chat-footer-actions')) $('chat-footer-actions').hidden = !hasMsgs;
-    if (!thread) return;
+    if ($('chat-scope-note')) {
+      $('chat-scope-note').textContent = K.state.activeSpaceId === 'all'
+        ? 'Показаны запросы всех пространств · Сохраняется в Истории'
+        : ('Отдельный чат пространства ' + activeSp.icon + ' ' + activeSp.name + ' · Сохраняется в Истории');
+    }
 
+    if (!thread) return;
     thread.hidden = !hasMsgs;
     if (!hasMsgs) {
       thread.innerHTML = '';
-      renderTopQuests();
       return;
     }
 
-    thread.innerHTML = K.state.chat.map(function (m, idx) {
-      var isLast = idx === K.state.chat.length - 1;
+    thread.innerHTML = scoped.map(function (m, idx) {
+      var isLast = idx === scoped.length - 1;
+      var msgSp = K.getSpace(m.spaceId || 'personal');
+      var showSpaceTag = K.state.activeSpaceId === 'all';
+
       if (m.role === 'user') {
         var fHtml = (m.files && m.files.length)
           ? '<div class="flex flex-wrap gap-1.5 mb-1.5">' + m.files.map(function (fn) { return '<span class="khr-pill !py-0.5 !text-[11px]">📎 ' + esc(fn) + '</span>'; }).join('') + '</div>'
           : '';
+        var spTag = showSpaceTag
+          ? '<div class="text-[10px] mb-1 opacity-75">' + esc(msgSp.icon + ' ' + msgSp.name) + '</div>'
+          : '';
         return '<div class="self-end max-w-[88%] px-4 py-3 rounded-2xl rounded-br-sm text-sm whitespace-pre-wrap break-words khr-anim-rise" style="background:var(--pill-active-bg);border:1px solid var(--border-strong);">' +
-          fHtml + esc(m.text) +
+          spTag + fHtml + esc(m.text) +
         '</div>';
       }
 
@@ -487,14 +614,14 @@
 
       if (m.action === 'quest' && m.questId) {
         var qObj = K.state.quests.find(function (x) { return x.id === m.questId; });
-        var curSpId = qObj ? qObj.spaceId : 'personal';
+        var curSpId = qObj ? qObj.spaceId : (m.spaceId || 'personal');
         var curSp = K.getSpace(curSpId);
         var spBtns = K.state.spaces.map(function (sp) {
           var isSel = sp.id === curSpId;
           var stStyle = isSel
             ? 'background:var(--pill-active-bg);border-color:var(--border-strong);color:var(--ink);font-weight:600;'
             : 'background:var(--bg-input);border-color:var(--border);color:var(--ink-soft);';
-          return '<button type="button" data-move-q-space="' + esc(m.questId) + '|' + esc(sp.id) + '" class="px-2.5 py-1 rounded-lg text-[11px] border transition" style="' + stStyle + '">' + esc(sp.icon) + ' ' + esc(sp.name) + '</button>';
+          return '<button type="button" data-move-q-space="' + esc(m.questId) + '|' + esc(sp.id) + '" class="px-2.5 py-1 rounded-lg text-[11px] border transition hover:opacity-90" style="' + stStyle + '">' + esc(sp.icon) + ' ' + esc(sp.name) + '</button>';
         }).join('');
 
         actionBlock = '<div class="pt-3 mt-1 flex flex-col gap-2.5" style="border-top:1px solid var(--border-subtle);">' +
@@ -514,7 +641,7 @@
       var replyBlock = '';
       if (isLast) {
         var chips = (m.questions || []).map(function (q) {
-          return '<button type="button" data-quick-reply="' + esc(q) + '" class="khr-btn !py-1.5 !px-3 text-xs">💬 ' + esc(q) + '</button>';
+          return '<button type="button" data-quick-reply="' + esc(q) + '" class="khr-btn !py-1.5 !px-3 text-xs text-left">💬 ' + esc(q) + '</button>';
         }).join('');
         replyBlock = '<div class="pt-3 mt-1 flex flex-col gap-2" style="border-top:1px solid var(--border-subtle);">' +
           (chips ? '<div class="flex flex-wrap gap-1.5">' + chips + '</div>' : '') +
@@ -532,7 +659,6 @@
     }).join('');
 
     thread.scrollTop = thread.scrollHeight;
-    renderTopQuests();
   }
 
   /* ================= ОТПРАВКА СООБЩЕНИЯ ================= */
@@ -544,12 +670,12 @@
 
     var curFiles = attachedFiles.slice();
     var dispText = rawText || ('Прикреплённые файлы (' + curFiles.length + ' шт.)');
-    var targetSpaceId = ($('chat-target-space') && $('chat-target-space').value) ||
-      (K.state.activeSpaceId !== 'all' ? K.state.activeSpaceId : 'personal');
+    var writeSpaceId = getWriteSpaceId();
 
     K.state.chat.push({
       id: K.uid('m'),
       role: 'user',
+      spaceId: writeSpaceId,
       text: dispText,
       files: curFiles.map(function (f) { return f.name; })
     });
@@ -585,10 +711,10 @@
     try {
       var parsed;
       if (K.state.aiMode === 'groq') {
-        var rawReply = await requestGroq(fullPrompt);
+        var rawReply = await requestGroq(fullPrompt, writeSpaceId);
         parsed = parseAiReply(rawReply, dispText, curFiles);
       } else {
-        await new Promise(function (r) { setTimeout(r, 300); });
+        await new Promise(function (r) { setTimeout(r, 280); });
         parsed = buildDemoReply(dispText, curFiles);
       }
 
@@ -598,7 +724,7 @@
       var act = meta.action || 'chat';
       var createdQuestId = '';
       var qTitle = meta.title;
-      var chosenSpaceId = inferSpaceId(meta.category || dispText, targetSpaceId);
+      var chosenSpaceId = inferSpaceId(meta.category || dispText, writeSpaceId);
 
       if (snapStep && (act === 'update_step' || meta.steps.length)) {
         var tq = K.state.quests.find(function (q) { return q.id === snapStep.questId; });
@@ -658,10 +784,11 @@
         var sp = K.getSpace(chosenSpaceId);
         K.toast(sp.icon + ' Квест создан (' + meta.steps.length + ' шагов)');
       } else if (act === 'update_quest' && meta.steps.length && K.state.quests.length) {
-        K.state.quests[0].title = meta.title || K.state.quests[0].title;
-        K.state.quests[0].steps = meta.steps;
-        qTitle = K.state.quests[0].title;
-        K.toast('🔄 Текущий квест обновлён');
+        var updTarget = K.state.quests.find(function (q) { return q.spaceId === chosenSpaceId; }) || K.state.quests[0];
+        updTarget.title = meta.title || updTarget.title;
+        updTarget.steps = meta.steps;
+        qTitle = updTarget.title;
+        K.toast('🔄 Квест обновлён');
       } else if (act === 'note' || curFiles.length) {
         act = 'note';
         K.state.notes.unshift({
@@ -681,6 +808,7 @@
       K.state.chat.push({
         id: K.uid('m'),
         role: 'bot',
+        spaceId: writeSpaceId,
         action: act,
         displayText: parsed.displayText,
         questTitle: qTitle,
@@ -690,6 +818,7 @@
       K.state.history.unshift({
         id: K.uid('h'),
         time: nowLabel(),
+        spaceId: writeSpaceId,
         query: dispText,
         reply: parsed.displayText,
         action: act
@@ -700,6 +829,7 @@
       K.state.chat.push({
         id: K.uid('m'),
         role: 'error',
+        spaceId: writeSpaceId,
         text: 'Ошибка Groq (' + (err && err.message ? err.message : 'нет ответа') + '). Можно переключиться на автономный Демо-режим:'
       });
     } finally {
@@ -716,7 +846,9 @@
     if (!box) return;
     var q = ($('history-search') ? $('history-search').value : '').trim().toLowerCase();
     var list = K.state.history.filter(function (h) {
-      return !q || (h.query + ' ' + h.reply).toLowerCase().indexOf(q) !== -1;
+      var okSp = inActiveSpace(h.spaceId);
+      var okQ = !q || (h.query + ' ' + h.reply).toLowerCase().indexOf(q) !== -1;
+      return okSp && okQ;
     });
 
     if (!list.length) {
@@ -734,10 +866,12 @@
     };
 
     box.innerHTML = list.map(function (h) {
+      var sp = K.getSpace(h.spaceId || 'personal');
       return '<article class="khr-card p-4 flex flex-col gap-2 khr-anim-rise">' +
         '<div class="flex flex-wrap items-center justify-between gap-2 text-xs">' +
           '<div class="flex items-center gap-2">' +
             '<span class="khr-pill !py-0.5">' + (labels[h.action] || '💬 Чат') + '</span>' +
+            '<span class="khr-pill !py-0.5">' + esc(sp.icon + ' ' + sp.name) + '</span>' +
             '<span style="color:var(--ink-muted);">' + esc(h.time) + '</span>' +
           '</div>' +
           '<div class="flex items-center gap-1.5">' +
@@ -751,11 +885,100 @@
     }).join('');
   }
 
-  /* ================= СОБЫТИЯ ЧАТА И ИСТОРИИ ================= */
+  /* ================= ПОМОЩНИК: ОТКРЫТЬ КВЕСТ ================= */
+  function openQuestById(questId) {
+    var q = K.state.quests.find(function (x) { return x.id === questId; });
+    if (!q) {
+      K.toast('Этот квест уже удалён', 'danger');
+      return;
+    }
+    if (K.state.activeSpaceId !== 'all' && K.state.activeSpaceId !== q.spaceId) {
+      K.setActiveSpace(q.spaceId);
+    }
+    K.go('quests');
+  }
+
+  /* ================= СОБЫТИЯ ГЛАВНОЙ, ЧАТА И ИСТОРИИ ================= */
   function initChatEvents() {
+    // 1. Главная: быстрый чат, подсказки, события, клик по квесту
+    if ($('home-quick-chat-form')) {
+      $('home-quick-chat-form').onsubmit = function (e) {
+        e.preventDefault();
+        var inp = $('home-quick-chat-input');
+        var v = inp ? inp.value.trim() : '';
+        if (!v) return;
+        inp.value = '';
+        K.go('chat');
+        sendMessage(v);
+      };
+    }
+
+    if ($('home-prompts')) {
+      $('home-prompts').onclick = function (e) {
+        var b = e.target.closest('[data-home-prompt]');
+        if (!b || !$('home-quick-chat-input')) return;
+        $('home-quick-chat-input').value = b.dataset.homePrompt;
+        $('home-quick-chat-input').focus();
+      };
+    }
+
+    if ($('home-upcoming-events')) {
+      $('home-upcoming-events').onchange = function (e) {
+        var cb = e.target.closest('[data-home-rem]');
+        if (!cb) return;
+        var r = K.state.reminders.find(function (x) { return x.id === cb.dataset.homeRem; });
+        if (!r) return;
+        r.done = cb.checked;
+        if (r.done && !r.xpGiven) { r.xpGiven = true; K.addXp(15, 'событие выполнено'); }
+        K.save();
+        K.refreshAll();
+      };
+    }
+
+    // Глобальный клик по карточкам/кнопкам открытия квеста (Главная + Чат + Мини-полоска)
+    document.addEventListener('click', function (e) {
+      var oq = e.target.closest('[data-open-quest]');
+      if (oq) {
+        openQuestById(oq.dataset.openQuest);
+        return;
+      }
+      var mv = e.target.closest('[data-move-q-space]');
+      if (mv) {
+        var parts = mv.dataset.moveQSpace.split('|');
+        var qId = parts[0], targetSpId = parts[1];
+        var q = K.state.quests.find(function (x) { return x.id === qId; });
+        if (!q) { K.toast('Этот квест уже удалён', 'danger'); return; }
+        q.spaceId = targetSpId;
+        // Переносим связанную заметку в то же пространство
+        var link = K.state.manualLinks.find(function (l) {
+          return (l.to === 'quest:' + qId && l.from.indexOf('note:') === 0) ||
+                 (l.from === 'quest:' + qId && l.to.indexOf('note:') === 0);
+        });
+        if (link) {
+          var nKey = link.from.indexOf('note:') === 0 ? link.from : link.to;
+          var note = K.state.notes.find(function (n) { return 'note:' + n.id === nKey; });
+          if (note) note.spaceId = targetSpId;
+        }
+        K.save();
+        K.refreshAll();
+        var sp = K.getSpace(targetSpId);
+        K.toast('Перенесено в ' + sp.icon + ' ' + sp.name);
+        return;
+      }
+    });
+
+    // 2. Чат: ввод, файлы, выбор пространства чата
     var input = $('chat-input');
     var composer = $('chat-composer');
     var fileInput = $('chat-file-input');
+
+    if ($('chat-target-space')) {
+      $('chat-target-space').onchange = function () {
+        if (K.state.activeSpaceId !== 'all') {
+          K.setActiveSpace(this.value);
+        }
+      };
+    }
 
     if (input) {
       input.addEventListener('input', function () {
@@ -803,13 +1026,21 @@
     if ($('chat-prompts')) {
       $('chat-prompts').onclick = function (e) {
         var b = e.target.closest('[data-prompt]');
-        if (b) sendMessage(b.dataset.prompt);
+        if (!b || !input) return;
+        input.value = b.dataset.prompt;
+        input.focus();
       };
     }
 
     if ($('btn-clear-chat')) {
       $('btn-clear-chat').onclick = function () {
-        K.state.chat = [];
+        if (K.state.activeSpaceId === 'all') {
+          K.state.chat = [];
+        } else {
+          K.state.chat = K.state.chat.filter(function (m) {
+            return (m.spaceId || 'personal') !== K.state.activeSpaceId;
+          });
+        }
         K.save();
         K.updateBadges();
         renderChat();
@@ -819,29 +1050,6 @@
 
     if ($('chat-thread')) {
       $('chat-thread').onclick = function (e) {
-        var mv = e.target.closest('[data-move-q-space]');
-        if (mv) {
-          var parts = mv.dataset.moveQSpace.split('|');
-          var q = K.state.quests.find(function (x) { return x.id === parts[0]; });
-          if (q) {
-            q.spaceId = parts[1];
-            K.save();
-            K.renderSpacesUI();
-            renderChat();
-            var sp = K.getSpace(parts[1]);
-            K.toast('Перенесено в ' + sp.icon + ' ' + sp.name);
-          }
-          return;
-        }
-        var oq = e.target.closest('[data-open-quest]');
-        if (oq) {
-          var q2 = K.state.quests.find(function (x) { return x.id === oq.dataset.openQuest; });
-          if (q2 && K.state.activeSpaceId !== 'all' && K.state.activeSpaceId !== q2.spaceId) {
-            K.setActiveSpace(q2.spaceId);
-          }
-          K.go('quests');
-          return;
-        }
         var qr = e.target.closest('[data-quick-reply]');
         if (qr && !isBusy) { sendMessage(qr.dataset.quickReply); return; }
 
@@ -863,18 +1071,7 @@
       };
     }
 
-    if ($('chat-top-quests')) {
-      $('chat-top-quests').onclick = function (e) {
-        var btn = e.target.closest('[data-open-quest]');
-        if (!btn) return;
-        var q = K.state.quests.find(function (x) { return x.id === btn.dataset.openQuest; });
-        if (q && K.state.activeSpaceId !== 'all' && K.state.activeSpaceId !== q.spaceId) {
-          K.setActiveSpace(q.spaceId);
-        }
-        K.go('quests');
-      };
-    }
-
+    // 3. История
     if ($('history-search')) $('history-search').oninput = renderHistory;
 
     if ($('history-list')) {
@@ -882,7 +1079,11 @@
         var rep = e.target.closest('[data-hist-repeat]');
         if (rep) {
           var item = K.state.history.find(function (h) { return h.id === rep.dataset.histRepeat; });
-          if (item) { K.go('chat'); sendMessage(item.query); }
+          if (item) {
+            if (item.spaceId && K.state.activeSpaceId !== 'all') K.setActiveSpace(item.spaceId);
+            K.go('chat');
+            sendMessage(item.query);
+          }
           return;
         }
         var del = e.target.closest('[data-hist-del]');
@@ -897,7 +1098,7 @@
       $('btn-hist-clear-chat').onclick = function () {
         K.state.chat = [];
         K.save(); K.updateBadges(); renderChat();
-        K.toast('Текущий чат очищен');
+        K.toast('Все чаты очищены');
       };
     }
 
@@ -916,17 +1117,21 @@
     var q = K.state.quests.find(function (x) { return x.id === questId; });
     var s = q && q.steps.find(function (x) { return x.id === stepId; });
     if (!q || !s) return;
+    if (K.state.activeSpaceId !== 'all' && q.spaceId) K.setActiveSpace(q.spaceId);
     stepContext = { questId: q.id, stepId: s.id, questTitle: q.title, stepText: s.text };
     K.go('chat');
     sendMessage('Распиши подробно шаг «' + s.text + '» из квеста «' + q.title + '» с подпунктами и таймером (если нужен).');
   };
 
+  K.registerRenderer('home', renderHome);
   K.registerRenderer('chat', renderChat);
-  K.registerRenderer('topQuests', renderTopQuests);
   K.registerRenderer('history', renderHistory);
 
   document.addEventListener('DOMContentLoaded', function () {
     initChatEvents();
+    renderHome();
     renderChat();
+    // Гарантируем старт именно с вкладки «Главная» (после инициализации app-views.js)
+    setTimeout(function () { K.go('home'); }, 0);
   });
 })();
