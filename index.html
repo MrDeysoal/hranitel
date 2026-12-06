@@ -1,1699 +1,617 @@
 <!DOCTYPE html>
-<html lang="ru">
+<html lang="ru" data-theme="dark">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Хранитель — ИИ-платформа персональной памяти</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Хранитель — ИИ-память, квесты и общие пространства</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet">
   <script src="https://cdn.tailwindcss.com"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.8.0/mammoth.browser.min.js"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
-  <script>
-    if (window.pdfjsLib) window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
-    tailwind.config = { theme: { extend: { fontFamily: { sans: ['Inter','system-ui','sans-serif'] }, colors: { khrBg:'#131416', khrInk:'#F1F2F4', khrSoft:'#C6C8CD', khrMuted:'#8E9196', khrErr:'#E0A6A6' } } } };
-  </script>
-  <style>
-    :root { --bg:#131416; --line:rgba(255,255,255,.1); --fill:rgba(255,255,255,.045); --ease:cubic-bezier(.16,1,.3,1); }
-    * { box-sizing:border-box; }
-    html,body { margin:0; padding:0; min-height:100%; background:var(--bg); color:#F1F2F4; font-family:Inter,system-ui,sans-serif; overflow-x:hidden; }
-    body { background:radial-gradient(1100px 560px at 50% -8%,rgba(99,102,241,.08),transparent 68%),radial-gradient(760px 420px at 50% 42%,rgba(16,185,129,.03),transparent 70%),var(--bg); }
-    .glass { background:var(--fill); border:1px solid var(--line); backdrop-filter:blur(14px); }
-    .glass-h { transition:all 200ms var(--ease); }
-    .glass-h:hover { background:rgba(255,255,255,.075); border-color:rgba(255,255,255,.2); }
-    .composer { background:var(--fill); border:1px solid var(--line); border-radius:18px; transition:all 220ms var(--ease); }
-    .composer.focus { background:rgba(255,255,255,.065); border-color:rgba(99,102,241,.5); box-shadow:0 0 0 4px rgba(99,102,241,.09); }
-    .composer.drop { border-color:rgba(16,185,129,.7); background:rgba(16,185,129,.08); }
-    .composer.busy { opacity:.7; pointer-events:none; }
-    @keyframes rise { from{opacity:0;transform:translateY(8px)} to{opacity:1;transform:none} }
-    @keyframes blink { 0%,100%{opacity:.25;transform:none} 50%{opacity:1;transform:translateY(-3px)} }
-    .rise { animation:rise 320ms var(--ease) both; }
-    .typing i { display:block; width:6px; height:6px; border-radius:50%; background:#818cf8; animation:blink 1s infinite; }
-    .typing i:nth-child(2){animation-delay:150ms} .typing i:nth-child(3){animation-delay:300ms}
-    .scr::-webkit-scrollbar{width:6px;height:6px} .scr::-webkit-scrollbar-thumb{background:rgba(255,255,255,.16);border-radius:99px}
-    .chk { appearance:none; width:20px; height:20px; min-width:20px; border-radius:6px; border:1.5px solid rgba(255,255,255,.28); background:rgba(255,255,255,.03); display:inline-flex; align-items:center; justify-content:center; cursor:pointer; transition:all .16s; }
-    .chk.sm { width:16px; height:16px; min-width:16px; border-radius:4px; }
-    .chk:hover { border-color:rgba(16,185,129,.75); }
-    .chk:checked { background:#10b981; border-color:#10b981; }
-    .chk:checked::after { content:""; width:5px; height:9px; border:solid #0b1110; border-width:0 2.2px 2.2px 0; transform:rotate(45deg) translate(-.5px,-.5px); }
-    .chk.sm:checked::after { width:4px; height:7px; border-width:0 1.8px 1.8px 0; }
-    #graph-canvas { touch-action:none; cursor:grab; } #graph-canvas:active { cursor:grabbing; }
-  </style>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.8.0/mammoth.browser.min.js" defer></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js" defer></script>
+  <link rel="stylesheet" href="styles.css">
 </head>
-<body class="relative min-h-screen flex flex-col">
+<body>
 
-  <!-- Уведомление Toast -->
-  <div id="toast" class="fixed bottom-5 right-5 z-50 pointer-events-none opacity-0 translate-y-3 transition-all duration-300">
-    <div class="px-4 py-2.5 rounded-2xl bg-[#1A1C21] border border-white/15 shadow-2xl flex items-center gap-2 text-sm text-khrInk">
-      <span id="toast-dot" class="w-2 h-2 rounded-full bg-emerald-400"></span>
-      <span id="toast-txt">Готово</span>
-    </div>
-  </div>
-
-  <!-- Шапка -->
-  <header class="sticky top-0 z-30 border-b border-white/10 bg-[#131416]/90 backdrop-blur-xl">
-    <div class="max-w-7xl mx-auto px-3 sm:px-4 h-16 flex items-center justify-between gap-2">
-      <div class="flex items-center gap-2 shrink-0">
-        <button type="button" data-nav="chat" class="flex items-center gap-2 text-left">
-          <span class="w-8 h-8 rounded-xl bg-indigo-500/15 border border-indigo-400/30 flex items-center justify-center text-indigo-300 text-sm font-bold">⬡</span>
-          <span class="font-semibold text-base text-khrInk hidden sm:inline">Хранитель</span>
-        </button>
-        <!-- Переключатель пространства (Личное / Семья / Работа) -->
-        <div class="flex items-center gap-1 pl-1 sm:pl-2 border-l border-white/10">
-          <select id="sel-space" class="px-2 py-1.5 rounded-xl bg-white/[0.06] hover:bg-white/[0.1] border border-white/15 text-xs font-medium text-khrInk outline-none max-w-[130px] sm:max-w-[160px]" title="Текущее пространство"></select>
-          <select id="sel-member" class="hidden px-2 py-1.5 rounded-xl bg-cyan-500/15 border border-cyan-400/30 text-xs text-cyan-200 outline-none max-w-[95px]" title="От чьего имени вы действуете"></select>
-          <button type="button" id="btn-groups" class="px-2 py-1.5 rounded-xl bg-white/[0.05] hover:bg-white/[0.12] border border-white/10 text-xs text-khrSoft" title="Управление группами и семьёй">👥</button>
-        </div>
+  <!-- ==================== МОБИЛЬНАЯ ШАПКА И XP-ПОЛОСА ==================== -->
+  <header class="khr-mobile-header">
+    <div class="flex items-center gap-2.5 min-w-0">
+      <div class="w-8 h-8 rounded-xl flex items-center justify-center shrink-0" style="background:var(--accent-soft);border:1px solid var(--border-strong);box-shadow:0 0 12px var(--accent-glow);">
+        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none">
+          <path d="M12 2.5L4.5 5.8v5.7c0 4.8 3.2 9.1 7.5 10.5 4.3-1.4 7.5-5.7 7.5-10.5V5.8L12 2.5z" stroke="var(--accent-light)" stroke-width="1.8" fill="rgba(147,51,234,0.2)"/>
+          <polygon points="12,7.2 15.6,9.3 15.6,13.5 12,15.6 8.4,13.5 8.4,9.3" stroke="var(--accent-bright)" stroke-width="1.4" fill="none"/>
+        </svg>
       </div>
-
-      <nav class="hidden xl:flex items-center gap-1 p-1 rounded-2xl bg-white/[0.03] border border-white/10">
-        <button type="button" data-nav="chat" class="tab-btn px-2.5 py-1.5 rounded-xl text-xs font-medium flex items-center gap-1.5">Чат <span data-badge="chat" class="px-1.5 rounded bg-white/10 text-[10px]">0</span></button>
-        <button type="button" data-nav="quests" class="tab-btn px-2.5 py-1.5 rounded-xl text-xs font-medium flex items-center gap-1.5">Квесты <span data-badge="quests" class="px-1.5 rounded bg-white/10 text-[10px]">0</span></button>
-        <button type="button" data-nav="calendar" class="tab-btn px-2.5 py-1.5 rounded-xl text-xs font-medium flex items-center gap-1.5">Календарь <span data-badge="rem" class="px-1.5 rounded bg-white/10 text-[10px]">0</span></button>
-        <button type="button" data-nav="knowledge" class="tab-btn px-2.5 py-1.5 rounded-xl text-xs font-medium flex items-center gap-1.5">База <span data-badge="kb" class="px-1.5 rounded bg-white/10 text-[10px]">0</span></button>
-        <button type="button" data-nav="graph" class="tab-btn px-2.5 py-1.5 rounded-xl text-xs font-medium flex items-center gap-1.5">Граф <span data-badge="links" class="px-1.5 rounded bg-white/10 text-[10px]">0</span></button>
-        <button type="button" data-nav="history" class="tab-btn px-2.5 py-1.5 rounded-xl text-xs font-medium flex items-center gap-1.5">История <span data-badge="history" class="px-1.5 rounded bg-white/10 text-[10px]">0</span></button>
-      </nav>
-
-      <div class="flex items-center gap-1.5 shrink-0">
-        <button type="button" id="btn-status" class="px-2.5 py-1.5 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] border border-white/10 flex items-center gap-1.5 text-xs text-khrSoft">
-          <span id="status-dot" class="w-2 h-2 rounded-full bg-emerald-400"></span>
-          <span id="status-label" class="hidden md:inline">Groq ИИ</span>
-        </button>
-        <button type="button" id="btn-settings" class="px-2.5 py-1.5 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] border border-white/15 text-xs font-medium text-khrInk">⚙</button>
-      </div>
+      <span class="khr-display-title text-lg font-bold tracking-wider truncate">ХРАНИТЕЛЬ</span>
     </div>
-
-    <!-- Мобильные/планшетные вкладки -->
-    <div class="xl:hidden border-t border-white/10 px-2 py-2 flex items-center gap-1 overflow-x-auto scr">
-      <button type="button" data-nav="chat" class="tab-btn shrink-0 px-2.5 py-1 rounded-xl text-xs flex items-center gap-1">Чат <span data-badge="chat" class="px-1 rounded bg-white/10 text-[10px]">0</span></button>
-      <button type="button" data-nav="quests" class="tab-btn shrink-0 px-2.5 py-1 rounded-xl text-xs flex items-center gap-1">Квесты <span data-badge="quests" class="px-1 rounded bg-white/10 text-[10px]">0</span></button>
-      <button type="button" data-nav="calendar" class="tab-btn shrink-0 px-2.5 py-1 rounded-xl text-xs flex items-center gap-1">📅 Календарь <span data-badge="rem" class="px-1 rounded bg-white/10 text-[10px]">0</span></button>
-      <button type="button" data-nav="knowledge" class="tab-btn shrink-0 px-2.5 py-1 rounded-xl text-xs flex items-center gap-1">База <span data-badge="kb" class="px-1 rounded bg-white/10 text-[10px]">0</span></button>
-      <button type="button" data-nav="graph" class="tab-btn shrink-0 px-2.5 py-1 rounded-xl text-xs flex items-center gap-1">Граф <span data-badge="links" class="px-1 rounded bg-white/10 text-[10px]">0</span></button>
-      <button type="button" data-nav="history" class="tab-btn shrink-0 px-2.5 py-1 rounded-xl text-xs flex items-center gap-1">История <span data-badge="history" class="px-1 rounded bg-white/10 text-[10px]">0</span></button>
-    </div>
-
-    <!-- Живая панель активных таймеров и ближайших напоминаний -->
-    <div id="live-bars" class="hidden border-t border-white/10 bg-[#171920]/95 px-3 py-2 flex flex-col gap-1.5">
-      <div id="active-timers-bar" class="hidden max-w-7xl w-full mx-auto flex flex-wrap items-center gap-2"></div>
-      <div id="upcoming-rem-bar" class="hidden max-w-7xl w-full mx-auto flex flex-wrap items-center gap-2"></div>
+    <div class="flex items-center gap-2 shrink-0">
+      <button type="button" id="btn-mobile-lvl" class="khr-pill text-xs font-semibold">
+        <span>Ур. <b id="m-lvl-num">1</b></span>
+      </button>
+      <button type="button" data-theme-toggle class="khr-btn !p-2" title="Сменить тему" aria-label="Сменить тему">
+        <span class="theme-icon text-sm">☀️</span>
+      </button>
+      <button type="button" data-open-settings class="khr-btn !p-2" title="Настройки" aria-label="Настройки">⚙️</button>
     </div>
   </header>
 
-  <main class="flex-1 flex flex-col">
-
-    <!-- 1. ЧАТ -->
-    <section id="view-chat" class="flex-1 flex flex-col items-center px-4 pt-7 sm:pt-10 pb-10">
-      <div class="w-full max-w-[820px] flex flex-col items-center gap-5">
-        <header class="flex flex-col items-center gap-2.5 rise">
-          <h1 id="chat-title" class="m-0 font-semibold text-center text-khrInk tracking-tight transition-all duration-300 text-4xl sm:text-5xl">Хранитель</h1>
-          <span id="chat-rule" class="block w-14 h-[1px] bg-white/25 transition-all"></span>
-          <p id="chat-sub" class="text-center text-xs sm:text-sm text-khrMuted max-w-lg">Заметки, квесты с подшагами и таймерами, календарь важных дат и общие списки для семьи и команды.</p>
-        </header>
-
-        <!-- Поле ввода -->
-        <div id="chat-composer" class="composer w-full p-2.5">
-          <ul id="chat-chips" class="flex flex-wrap gap-2 mb-2 px-1 list-none" hidden></ul>
-          <div class="flex items-end gap-2">
-            <button id="btn-attach" type="button" class="w-10 h-10 rounded-xl text-khrMuted hover:text-khrInk hover:bg-white/[0.08] flex items-center justify-center text-lg" title="Прикрепить файлы">📎</button>
-            <textarea id="chat-input" rows="1" placeholder="Напишите цель, заметку, дату события или ..." class="flex-1 py-2.5 px-1 bg-transparent border-0 outline-none resize-none text-[15px] text-khrInk placeholder:text-khrMuted max-h-36 scr"></textarea>
-            <button id="btn-send" type="button" class="w-10 h-10 rounded-xl bg-indigo-500/20 hover:bg-indigo-500/35 text-indigo-200 border border-indigo-400/30 flex items-center justify-center font-bold">→</button>
-          </div>
-          <!-- Выбор категории цели прямо под строкой ввода -->
-          <div class="flex flex-wrap items-center justify-between gap-2 pt-2 mt-1.5 border-t border-white/[0.06] px-1">
-            <div class="flex flex-wrap items-center gap-1.5 text-[11px]">
-              <span class="text-khrMuted">Цель в:</span>
-              <button type="button" data-ccat="auto" class="ccat-btn px-2 py-0.5 rounded-lg border">Спросить / Авто</button>
-              <button type="button" data-ccat="Личное" class="ccat-btn px-2 py-0.5 rounded-lg border">Личное</button>
-              <button type="button" data-ccat="Учёба" class="ccat-btn px-2 py-0.5 rounded-lg border">Учёба</button>
-              <button type="button" data-ccat="Работа" class="ccat-btn px-2 py-0.5 rounded-lg border">Работа</button>
-            </div>
-            <span id="chat-space-hint" class="text-[11px] text-cyan-300/90">Пространство: 👤 Личное</span>
-          </div>
-          <input id="chat-file" type="file" multiple class="hidden" accept=".txt,.md,.csv,.json,.log,.docx,.pdf,.py,.js,.html">
-        </div>
-
-        <!-- ТОП-4 ТЕКУЩИХ ЦЕЛЕЙ прямо в чате -->
-        <div id="chat-top-goals" class="w-full flex flex-col gap-2">
-          <div class="flex items-center justify-between px-1">
-            <span class="text-xs font-semibold uppercase tracking-wider text-khrSoft">🔥 Топ текущих целей</span>
-            <button type="button" data-nav="quests" class="text-xs text-indigo-300 hover:underline">Все квесты →</button>
-          </div>
-          <div id="chat-top-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5"></div>
-        </div>
-
-        <!-- 3 быстрых примера -->
-       <div id="chat-prompts" class="w-full grid grid-cols-1 sm:grid-cols-3 gap-2">
-          <button type="button" data-prompt="Сделай пошаговый рецепт с таймерами: " class="p-3 rounded-2xl glass glass-h text-left flex flex-col gap-1"><span class="text-[10px] font-medium uppercase text-amber-300">🍳 Рецепт</span><span class="text-xs text-khrSoft">Разобрать блюдо по шагам</span></button>
-          <button type="button" data-prompt="Напомни " class="p-3 rounded-2xl glass glass-h text-left flex flex-col gap-1"><span class="text-[10px] font-medium uppercase text-cyan-300">📅 Напоминание</span><span class="text-xs text-khrSoft">Поставить дату в календарь</span></button>
-          <button type="button" data-prompt="Составь пошаговый план: " class="p-3 rounded-2xl glass glass-h text-left flex flex-col gap-1"><span class="text-[10px] font-medium uppercase text-indigo-300">🎯 Цель</span><span class="text-xs text-khrSoft">Разбить задачу на простые шаги</span></button>
-        </div>
-
-        <div id="chat-thread" class="w-full flex flex-col gap-4 max-h-[56vh] overflow-y-auto pr-1 scr" hidden></div>
-
-        <div id="chat-footer" class="w-full flex items-center justify-between text-xs text-khrMuted" hidden>
-          <span>Все запросы сохраняются во вкладке «История»</span>
-          <button type="button" id="btn-new-chat" class="hover:text-khrSoft underline underline-offset-4">Начать новый диалог</button>
-        </div>
+  <div class="khr-mobile-xp-strip">
+    <span class="text-xs font-medium whitespace-nowrap" style="color:var(--ink-soft);">
+      <b id="m-rank-name" style="color:var(--ink);">Новичок</b> · <span id="m-xp-text">0 / 100 XP</span>
+    </span>
+    <div class="khr-energy-bar khr-energy-bar--sm">
+      <div class="khr-energy-fill-clip">
+        <div id="m-xp-fill" class="khr-energy-fill" style="width:0%"></div>
       </div>
-    </section>
+      <div id="m-xp-spark" class="khr-energy-spark is-hidden" style="left:0%"></div>
+    </div>
+  </div>
 
-    <!-- 2. МОИ КВЕСТЫ -->
-    <section id="view-quests" class="hidden flex-1 max-w-5xl w-full mx-auto px-4 py-7">
-      <!-- ТОП-4 целей в квестах -->
-      <div class="mb-6">
-        <div class="flex items-center justify-between mb-2">
-          <span class="text-xs font-semibold uppercase tracking-wider text-khrSoft">🔥 Топ текущих целей</span>
-          <span id="quests-space-badge" class="text-xs text-cyan-300"></span>
-        </div>
-        <div id="quests-top-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5"></div>
-      </div>
+  <!-- ==================== ОСНОВНОЙ КАРКАС ==================== -->
+  <div class="khr-layout">
 
-      <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-5">
-        <div class="p-3.5 rounded-2xl glass"><div class="text-xs text-khrMuted mb-1">Квесты (Активные / Готово)</div><div id="st-qratio" class="text-xl font-semibold">0 / 0</div></div>
-        <div class="p-3.5 rounded-2xl glass"><div class="text-xs text-khrMuted mb-1">Выполнено шагов</div><div id="st-steps" class="text-xl font-semibold">0 / 0</div></div>
-        <div class="p-3.5 rounded-2xl glass"><div class="text-xs text-khrMuted mb-1">Общий прогресс</div><div class="flex items-center gap-3 mt-1"><div class="flex-1 h-2 rounded-full bg-white/10 overflow-hidden"><div id="st-bar" class="h-full bg-emerald-400 transition-all duration-300" style="width:0%"></div></div><span id="st-pct" class="text-sm font-semibold text-emerald-300">0%</span></div></div>
-      </div>
-
-      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
-        <div>
-          <h2 class="text-xl font-semibold">Квесты и общие цели</h2>
-          <p class="text-xs text-khrMuted mt-0.5">Нажмите галочку на шаге с ⏱ чтобы запустить таймер · Раскрывайте пункты для подквестов</p>
-        </div>
-        <div class="flex items-center gap-2 flex-wrap">
-          <div class="inline-flex p-1 rounded-xl bg-white/[0.03] border border-white/10">
-            <button type="button" data-qf="all" class="qf-btn px-2.5 py-1 rounded-lg text-xs">Все</button>
-            <button type="button" data-qf="active" class="qf-btn px-2.5 py-1 rounded-lg text-xs">Активные</button>
-            <button type="button" data-qf="completed" class="qf-btn px-2.5 py-1 rounded-lg text-xs">Готовые</button>
-          </div>
-          <label class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl glass text-xs text-khrSoft cursor-pointer"><input id="chk-all-spaces" type="checkbox" class="accent-cyan-400">Все группы</label>
-          <button type="button" id="btn-new-quest" class="px-3 py-1.5 rounded-xl bg-indigo-500/20 hover:bg-indigo-500/30 border border-indigo-400/30 text-xs font-medium text-indigo-200">+ Новый квест</button>
-        </div>
-      </div>
-      <div id="quests-list" class="grid grid-cols-1 gap-4"></div>
-    </section>
-
-    <!-- 3. КАЛЕНДАРЬ И НАПОМИНАНИЯ -->
-    <section id="view-calendar" class="hidden flex-1 max-w-6xl w-full mx-auto px-4 py-7">
-      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5">
-        <div>
-          <h2 class="text-xl sm:text-2xl font-semibold">Календарь и напоминания</h2>
-          <p class="text-xs text-khrMuted mt-0.5">Хранитель напомнит заранее (за 1–7 дней) и прямо в день события — идеально для ДР, встреч и дедлайнов</p>
-        </div>
-        <button type="button" id="btn-req-notif" class="px-3 py-1.5 rounded-xl glass glass-h text-xs text-khrSoft">🔔 Включить системные уведомления</button>
-      </div>
-
-      <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
-        <!-- Сетка месяца + добавление -->
-        <div class="lg:col-span-5 flex flex-col gap-4">
-          <div class="glass rounded-2xl p-4">
-            <div class="flex items-center justify-between mb-3">
-              <button type="button" id="cal-prev" class="w-8 h-8 rounded-lg bg-white/[0.06] hover:bg-white/[0.12]">‹</button>
-              <div id="cal-month-title" class="text-sm font-semibold capitalize"></div>
-              <button type="button" id="cal-next" class="w-8 h-8 rounded-lg bg-white/[0.06] hover:bg-white/[0.12]">›</button>
-            </div>
-            <div class="grid grid-cols-7 gap-1 text-center text-[11px] text-khrMuted mb-1.5"><span>Пн</span><span>Вт</span><span>Ср</span><span>Чт</span><span>Пт</span><span>Сб</span><span>Вс</span></div>
-            <div id="cal-grid" class="grid grid-cols-7 gap-1"></div>
-          </div>
-
-          <form id="f-rem" class="glass rounded-2xl p-4 flex flex-col gap-2.5">
-            <div class="text-sm font-semibold">+ Новое напоминание</div>
-            <input id="rem-title" type="text" required placeholder="Например: Поздравить маму с ДР" class="px-3 py-2 rounded-xl bg-[#131416] border border-white/15 text-sm outline-none">
-            <div class="grid grid-cols-2 gap-2">
-              <input id="rem-date" type="date" required class="px-3 py-2 rounded-xl bg-[#131416] border border-white/15 text-xs outline-none">
-              <input id="rem-time" type="time" value="10:00" class="px-3 py-2 rounded-xl bg-[#131416] border border-white/15 text-xs outline-none">
-            </div>
-            <div class="grid grid-cols-2 gap-2">
-              <select id="rem-lead" class="px-3 py-2 rounded-xl bg-[#131416] border border-white/15 text-xs outline-none">
-                <option value="1">Напомнить за 1 день и в день</option>
-                <option value="3" selected>Напомнить за 3 дня и в день</option>
-                <option value="7">Напомнить за 7 дней и в день</option>
-                <option value="0">Только в день события</option>
-              </select>
-              <select id="rem-cat" class="px-3 py-2 rounded-xl bg-[#131416] border border-white/15 text-xs outline-none">
-                <option value="Личное">Личное</option><option value="Учёба">Учёба</option><option value="Работа">Работа</option>
-              </select>
-            </div>
-            <button type="submit" class="py-2 rounded-xl bg-indigo-500 hover:bg-indigo-400 text-white text-xs font-semibold">Добавить в календарь</button>
-          </form>
-        </div>
-
-        <!-- Список событий -->
-        <div class="lg:col-span-7 flex flex-col gap-3">
-          <div class="flex items-center justify-between">
-            <span class="text-sm font-semibold">Ближайшие и все события</span>
-            <button type="button" id="cal-clear-filter" class="hidden text-xs text-indigo-300 hover:underline">Показать все даты</button>
-          </div>
-          <div id="rem-list" class="flex flex-col gap-2.5"></div>
-        </div>
-      </div>
-    </section>
-
-    <!-- 4. БАЗА ЗНАНИЙ -->
-    <section id="view-knowledge" class="hidden flex-1 max-w-6xl w-full mx-auto px-4 py-7">
-      <div class="flex flex-col md:flex-row md:items-center justify-between gap-3 mb-5">
-        <div><h2 class="text-xl font-semibold">База знаний</h2><p class="text-xs text-khrMuted mt-0.5">Заметки, конспекты и ручные связи с целями</p></div>
-        <div class="flex gap-2 flex-wrap">
-          <button type="button" id="btn-new-note" class="px-3.5 py-2 rounded-xl bg-indigo-500/20 hover:bg-indigo-500/30 border border-indigo-400/30 text-xs font-medium text-indigo-200">+ Новая заметка</button>
-          <button type="button" data-nav="graph" class="px-3.5 py-2 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/30 text-xs font-medium text-emerald-200">Граф связей →</button>
-        </div>
-      </div>
-      <div class="glass rounded-2xl p-4 mb-4 flex flex-col gap-2.5">
-        <input id="kb-search" type="text" placeholder="Поиск по заметкам, тегам и файлам…" class="w-full px-3.5 py-2 rounded-xl bg-white/[0.04] border border-white/10 outline-none text-sm text-khrInk placeholder:text-khrMuted">
-        <div id="kb-tags" class="flex flex-wrap gap-1.5"></div>
-      </div>
-      <div id="kb-list" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
-    </section>
-
-    <!-- 5. ГРАФ СВЯЗЕЙ -->
-    <section id="view-graph" class="hidden flex-1 max-w-7xl w-full mx-auto px-4 py-7">
-      <div class="flex flex-col md:flex-row md:items-center justify-between gap-3 mb-4">
-        <div><h2 class="text-xl font-semibold">Граф связей</h2><p class="text-xs text-khrMuted mt-0.5">Соединяйте заметки с целями вручную и редактируйте узлы</p></div>
-        <div class="flex items-center gap-2 flex-wrap">
-          <button type="button" id="btn-link-mode" class="px-3 py-1.5 rounded-xl bg-white/[0.06] border border-white/15 text-xs font-medium">🔗 Связывание: ВЫКЛ</button>
-          <label class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl glass text-xs text-khrSoft cursor-pointer"><input id="chk-auto-links" type="checkbox" checked class="accent-indigo-400">Автосвязи</label>
-          <div class="inline-flex p-1 rounded-xl bg-white/[0.03] border border-white/10">
-            <button type="button" data-gf="all" class="gf-btn px-2.5 py-1 rounded-lg text-xs">Все</button>
-            <button type="button" data-gf="quest" class="gf-btn px-2.5 py-1 rounded-lg text-xs">Квесты</button>
-            <button type="button" data-gf="note" class="gf-btn px-2.5 py-1 rounded-lg text-xs">Заметки</button>
+    <!-- ЛЕВЫЙ САЙДБАР (ПК) -->
+    <aside class="khr-sidebar khr-scroll overflow-y-auto">
+      <!-- Профиль игрока -->
+      <button type="button" data-open-settings class="flex items-center justify-between gap-2.5 p-2.5 mb-5 rounded-2xl text-left transition hover:opacity-95" style="background:var(--accent-soft);border:1px solid var(--border);">
+        <div class="flex items-center gap-3 min-w-0">
+          <div id="sb-avatar" class="w-10 h-10 rounded-xl flex items-center justify-center font-bold text-sm shrink-0 text-white" style="background:var(--accent-grad);box-shadow:0 0 14px var(--accent-glow);">Х</div>
+          <div class="min-w-0">
+            <div id="sb-user-name" class="text-sm font-semibold truncate">Хранитель</div>
+            <div id="sb-user-rank" class="text-xs truncate" style="color:var(--ink-muted);">Новичок</div>
           </div>
         </div>
-      </div>
-      <div id="link-banner" class="hidden mb-3 p-3 rounded-xl bg-cyan-500/15 border border-cyan-400/35 text-xs text-cyan-200 flex items-center justify-between gap-2">
-        <span id="link-hint">Нажмите на первый узел, затем на второй.</span>
-        <button type="button" id="btn-link-off" class="px-2.5 py-1 rounded-lg bg-black/30">Выйти</button>
-      </div>
-      <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
-        <div class="lg:col-span-8 glass rounded-2xl p-3 flex flex-col gap-2">
-          <div class="flex flex-wrap items-center justify-between gap-2 px-1">
-            <div class="flex items-center gap-3 text-[11px] text-khrMuted">
-              <span><i class="inline-block w-2.5 h-2.5 rounded-full bg-indigo-400 mr-1"></i>Заметка</span>
-              <span><i class="inline-block w-2.5 h-2.5 rounded-full bg-emerald-400 mr-1"></i>Квест</span>
-              <span><i class="inline-block w-4 h-0.5 bg-cyan-400 align-middle mr-1"></i>Ручная связь</span>
-            </div>
-            <div class="flex gap-1">
-              <button type="button" id="btn-zoom-in" class="w-7 h-7 rounded-lg bg-white/[0.06]">+</button>
-              <button type="button" id="btn-zoom-out" class="w-7 h-7 rounded-lg bg-white/[0.06]">−</button>
-              <button type="button" id="btn-zoom-reset" class="px-2 h-7 rounded-lg bg-white/[0.06] text-xs text-khrSoft">Сброс</button>
-            </div>
-          </div>
-          <div class="h-[420px] sm:h-[500px] rounded-xl bg-[#0D0E10] border border-white/10 overflow-hidden"><canvas id="graph-canvas" class="w-full h-full block"></canvas></div>
+        <span class="text-xs" style="color:var(--ink-muted);">▾</span>
+      </button>
+
+      <!-- 6 разделов навигации -->
+      <nav class="flex flex-col gap-1.5 mb-5" aria-label="Разделы">
+        <button type="button" data-nav="chat" class="khr-nav-item is-active">
+          <span class="flex items-center gap-2.5"><span>💬</span><span>Чат</span></span>
+          <span id="badge-chat" class="khr-nav-badge">0</span>
+        </button>
+        <button type="button" data-nav="quests" class="khr-nav-item">
+          <span class="flex items-center gap-2.5"><span>🎯</span><span>Квесты</span></span>
+          <span id="badge-quests" class="khr-nav-badge">0</span>
+        </button>
+        <button type="button" data-nav="calendar" class="khr-nav-item">
+          <span class="flex items-center gap-2.5"><span>📅</span><span>Календарь</span></span>
+          <span id="badge-calendar" class="khr-nav-badge">0</span>
+        </button>
+        <button type="button" data-nav="knowledge" class="khr-nav-item">
+          <span class="flex items-center gap-2.5"><span>📚</span><span>База</span></span>
+          <span id="badge-knowledge" class="khr-nav-badge">0</span>
+        </button>
+        <button type="button" data-nav="graph" class="khr-nav-item">
+          <span class="flex items-center gap-2.5"><span>🕸️</span><span>Граф</span></span>
+          <span id="badge-graph" class="khr-nav-badge">0</span>
+        </button>
+        <button type="button" data-nav="history" class="khr-nav-item">
+          <span class="flex items-center gap-2.5"><span>🕘</span><span>История</span></span>
+          <span id="badge-history" class="khr-nav-badge">0</span>
+        </button>
+      </nav>
+
+      <!-- Блок пространств с иконками -->
+      <div class="pt-4 mb-5" style="border-top:1px solid var(--border-subtle);">
+        <div class="flex items-center justify-between px-2 mb-2">
+          <span class="text-[11px] font-semibold uppercase tracking-wider" style="color:var(--ink-muted);">Пространства</span>
+          <button type="button" id="btn-open-spaces" class="w-6 h-6 rounded-lg flex items-center justify-center text-sm font-bold transition" style="background:var(--accent-soft);border:1px solid var(--border);color:var(--accent-light);" title="Управление пространствами и участниками">+</button>
         </div>
-        <div class="lg:col-span-4 glass rounded-2xl p-4 flex flex-col gap-3">
+        <div id="sidebar-spaces" class="flex flex-col gap-1"></div>
+      </div>
+
+      <!-- Карточка уровня и XP (Вариант 2 — шкала с искрой) -->
+      <div class="khr-level-card">
+        <div class="flex items-center justify-between gap-2 mb-2.5">
           <div>
-            <div class="text-[11px] uppercase text-indigo-300 mb-1">Инспектор узла</div>
-            <h3 id="gd-title" class="text-base font-semibold">Выберите узел на графе</h3>
-            <p id="gd-sum" class="text-xs text-khrSoft mt-1 leading-relaxed">Нажмите на кружок слева для редактирования или создания связи.</p>
-            <div id="gd-tags" class="flex flex-wrap gap-1 mt-2"></div>
+            <div class="text-sm font-semibold">Уровень <span id="sb-lvl-num">1</span></div>
+            <div id="sb-xp-text" class="text-xs mt-0.5" style="color:var(--ink-muted);">0 / 100 XP</div>
           </div>
-          <div id="gd-ctrl" class="hidden flex flex-col gap-3 pt-3 border-t border-white/10">
-            <div class="grid grid-cols-2 gap-2">
-              <button type="button" id="btn-gd-edit" class="py-2 rounded-xl bg-white/[0.07] border border-white/15 text-xs">✎ Изменить</button>
-              <button type="button" id="btn-gd-open" class="py-2 rounded-xl bg-indigo-500/20 border border-indigo-400/30 text-xs text-indigo-200">Открыть →</button>
-            </div>
-            <div class="p-3 rounded-xl bg-white/[0.03] border border-white/10 flex flex-col gap-2">
-              <div class="text-xs font-medium">Соединить вручную:</div>
-              <select id="sel-gd-target" class="w-full px-2.5 py-2 rounded-lg bg-[#131416] border border-white/15 text-xs outline-none"></select>
-              <input id="inp-gd-label" type="text" placeholder="Подпись связи" class="w-full px-2.5 py-2 rounded-lg bg-[#131416] border border-white/15 text-xs outline-none">
-              <button type="button" id="btn-gd-add" class="w-full py-2 rounded-lg bg-cyan-500/20 border border-cyan-400/35 text-xs text-cyan-200">+ Соединить</button>
-            </div>
-            <div><div class="text-xs text-khrSoft mb-1">Ручные связи:</div><div id="gd-links" class="flex flex-col gap-1.5 max-h-36 overflow-y-auto scr"></div></div>
+          <div class="khr-shield-badge" title="Текущий уровень">
+            <svg class="absolute inset-0 w-full h-full" viewBox="0 0 38 38" fill="none">
+              <path d="M19 2.5L5.5 8v9.5c0 8.1 5.6 15.2 13.5 17.8 7.9-2.6 13.5-9.7 13.5-17.8V8L19 2.5z" fill="rgba(147,51,234,0.22)" stroke="var(--accent-light)" stroke-width="1.8"/>
+            </svg>
+            <span id="sb-shield-num">1</span>
           </div>
         </div>
-      </div>
-    </section>
-
-    <!-- 6. ИСТОРИЯ -->
-    <section id="view-history" class="hidden flex-1 max-w-5xl w-full mx-auto px-4 py-7">
-      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
-        <div><h2 class="text-xl font-semibold">История запросов</h2><p class="text-xs text-khrMuted mt-0.5">Поиск, повтор и очистка истории</p></div>
-        <div class="flex gap-2 flex-wrap">
-          <button type="button" id="btn-hist-chat" class="px-3 py-1.5 rounded-xl glass text-xs text-khrSoft">Очистить чат</button>
-          <button type="button" id="btn-hist-all" class="px-3 py-1.5 rounded-xl bg-rose-500/15 border border-rose-400/30 text-xs text-rose-200">🗑 Очистить историю</button>
+        <div class="khr-energy-bar khr-energy-bar--sm">
+          <div class="khr-energy-fill-clip">
+            <div id="sb-xp-fill" class="khr-energy-fill" style="width:0%"></div>
+          </div>
+          <div id="sb-xp-spark" class="khr-energy-spark is-hidden" style="left:0%"></div>
         </div>
       </div>
-      <div class="glass rounded-2xl p-3 mb-4"><input id="hist-search" type="text" placeholder="Поиск по истории…" class="w-full px-3 py-1.5 rounded-xl bg-white/[0.04] border border-white/10 outline-none text-sm"></div>
-      <div id="hist-list" class="flex flex-col gap-3"></div>
-    </section>
-  </main>
+    </aside>
 
-  <!-- МОДАЛКА: ОБЩИЕ ПРОСТРАНСТВА / ГРУППЫ -->
-  <div id="m-groups" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/75 backdrop-blur-md">
-    <div class="w-full max-w-xl max-h-[90vh] overflow-y-auto scr rounded-3xl bg-[#181A1E] border border-white/15 p-6 flex flex-col gap-4">
-      <div class="flex justify-between items-center pb-3 border-b border-white/10">
-        <div><h3 class="text-lg font-semibold">👥 Общие пространства (Семья, Команда)</h3><p class="text-xs text-khrMuted mt-0.5">Общие списки покупок, семейные и рабочие цели — видно, кто что выполнил</p></div>
-        <button type="button" data-close="m-groups" class="px-2 text-khrMuted text-lg">×</button>
-      </div>
-      <div id="groups-list" class="flex flex-col gap-2.5"></div>
-      <form id="f-group" class="p-4 rounded-2xl bg-white/[0.03] border border-white/10 flex flex-col gap-2.5">
-        <div class="text-xs font-semibold text-indigo-300">+ Создать новое общее пространство</div>
-        <div class="grid grid-cols-4 gap-2">
-          <select id="ng-icon" class="px-2 py-2 rounded-xl bg-[#131416] border border-white/15 text-sm outline-none"><option value="👨‍👩‍👧">👨‍👩‍👧</option><option value="💼">💼</option><option value="🎓">🎓</option><option value="🏠">🏠</option><option value="🚀">🚀</option></select>
-          <input id="ng-name" type="text" required placeholder="Название (напр. Наша семья / Проект)" class="col-span-3 px-3 py-2 rounded-xl bg-[#131416] border border-white/15 text-sm outline-none">
+    <!-- ПРАВАЯ РАБОЧАЯ ОБЛАСТЬ -->
+    <main class="khr-main">
+
+      <!-- Верхняя панель ПК -->
+      <header class="khr-desktop-topbar flex items-center justify-between gap-4 mb-7">
+        <div class="flex items-center gap-3.5 min-w-0">
+          <h1 class="khr-display-title text-3xl lg:text-4xl font-bold m-0 leading-none">ХРАНИТЕЛЬ</h1>
+          <div class="w-10 h-10 rounded-2xl flex items-center justify-center shrink-0" style="background:var(--accent-soft);border:1px solid var(--border-strong);box-shadow:0 0 18px var(--accent-glow);">
+            <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none">
+              <path d="M12 2.5L4.5 5.8v5.7c0 4.8 3.2 9.1 7.5 10.5 4.3-1.4 7.5-5.7 7.5-10.5V5.8L12 2.5z" stroke="var(--accent-light)" stroke-width="1.7" fill="rgba(147,51,234,0.22)"/>
+              <polygon points="12,7.2 15.6,9.3 15.6,13.5 12,15.6 8.4,13.5 8.4,9.3" stroke="var(--accent-bright)" stroke-width="1.4" fill="none"/>
+            </svg>
+          </div>
+          <div class="hidden xl:block pl-3 ml-1" style="border-left:1px solid var(--border);">
+            <div id="page-subtitle" class="text-xs uppercase tracking-widest font-medium" style="color:var(--ink-muted);">ГЛАВНЫЙ ИНТЕРФЕЙС / ЧАТ</div>
+            <div id="active-space-indicator" class="text-xs mt-0.5 font-medium" style="color:var(--accent-light);">🌐 Все пространства</div>
+          </div>
         </div>
-        <input id="ng-members" type="text" placeholder="Участники через запятую (напр. Вы, Мама, Папа)" class="px-3 py-2 rounded-xl bg-[#131416] border border-white/15 text-xs outline-none">
-        <button type="submit" class="py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-[#0b1110] text-xs font-semibold">Создать группу</button>
+
+        <div class="flex items-center gap-2 shrink-0">
+          <button type="button" data-theme-toggle class="khr-btn !px-3" title="Переключить Светлую / Тёмную тему">
+            <span class="theme-icon">☀️</span>
+            <span class="theme-label hidden md:inline text-xs">Светлая</span>
+          </button>
+          <button type="button" data-open-settings id="btn-ai-status" class="khr-btn !px-3.5">
+            <span id="ai-status-dot" class="w-2 h-2 rounded-full" style="background:var(--accent-bright);box-shadow:0 0 8px var(--accent-bright);"></span>
+            <span id="ai-status-label" class="text-xs font-semibold">Groq ИИ</span>
+          </button>
+          <button type="button" data-open-settings class="khr-btn !px-3" title="Настройки" aria-label="Настройки">⚙️</button>
+        </div>
+      </header>
+
+      <!-- ==================== 1. ЧАТ (СТАРТОВЫЙ ЭКРАН) ==================== -->
+      <section id="view-chat" class="w-full max-w-4xl mx-auto flex flex-col gap-6 khr-anim-rise">
+        <div id="chat-hero-sub-wrap" class="text-sm leading-relaxed" style="color:var(--ink-muted);">
+          Заметки, квесты с подшагами и таймерами, календарь важных дат и общие пространства с начислением XP.
+        </div>
+
+        <!-- Строка ввода (Drag & Drop файлов) -->
+        <div id="chat-composer" class="khr-input-shell p-3">
+          <ul id="chat-chips" class="flex flex-wrap gap-2 mb-2.5 list-none p-0 m-0" hidden></ul>
+
+          <div class="flex items-end gap-2">
+            <button id="btn-attach" type="button" class="khr-btn khr-btn-ghost !p-2.5 shrink-0" title="Прикрепить файлы (.txt, .md, .docx, .pdf)">
+              📎
+            </button>
+            <textarea id="chat-input" rows="1" placeholder="Напишите цель, заметку, дату или перетащите файл (.txt, .md, .docx, .pdf)…" class="flex-1 min-w-0 py-2 px-1 bg-transparent border-0 outline-none resize-none text-[15px] sm:text-base leading-snug max-h-40 khr-scroll"></textarea>
+            <button id="btn-send" type="button" class="khr-btn khr-btn-primary !px-3.5 !py-2.5 shrink-0" title="Отправить (Enter)">
+              ➤
+            </button>
+          </div>
+
+          <div class="flex flex-wrap items-center justify-between gap-2 pt-2.5 mt-2.5 text-xs" style="border-top:1px solid var(--border-subtle);">
+            <div class="flex flex-wrap items-center gap-1.5">
+              <span style="color:var(--ink-muted);">Куда:</span>
+              <select id="chat-target-space" class="khr-field !w-auto !py-1 !px-2.5 !text-xs !rounded-lg"></select>
+            </div>
+            <div class="flex items-center gap-2" style="color:var(--ink-muted);">
+              <span>Файлы: .txt .md .docx .pdf</span>
+            </div>
+          </div>
+          <input id="chat-file-input" type="file" multiple class="hidden" accept=".txt,.md,.csv,.json,.log,.docx,.pdf,.py,.js,.html">
+        </div>
+
+        <!-- 3 быстрые подсказки -->
+        <div id="chat-prompts" class="grid grid-cols-1 md:grid-cols-3 gap-3">
+          <button type="button" data-prompt="Рецепт: Приготовить куриные бёдра в маринаде с рисом на 4 порции с таймерами" class="khr-card khr-card-hover p-3.5 text-left">
+            <div class="text-[11px] font-semibold uppercase tracking-wider mb-1" style="color:var(--accent-light);">🍳 Рецепт</div>
+            <div class="text-xs sm:text-sm" style="color:var(--ink-soft);">Разобрать блюдо по шагам с таймерами</div>
+          </button>
+          <button type="button" data-prompt="Напоминание: Поставить в календарь защиту проекта через 3 дня в 14:00" class="khr-card khr-card-hover p-3.5 text-left">
+            <div class="text-[11px] font-semibold uppercase tracking-wider mb-1" style="color:var(--accent-light);">📅 Напоминание</div>
+            <div class="text-xs sm:text-sm" style="color:var(--ink-soft);">Поставить важную дату в календарь</div>
+          </button>
+          <button type="button" data-prompt="Работа: Запустить пилотную версию Хранителя и собрать обратную связь" class="khr-card khr-card-hover p-3.5 text-left">
+            <div class="text-[11px] font-semibold uppercase tracking-wider mb-1" style="color:var(--accent-light);">🎯 Цель</div>
+            <div class="text-xs sm:text-sm" style="color:var(--ink-soft);">Разбить задачу на простые шаги + XP</div>
+          </button>
+        </div>
+
+        <!-- Лента сообщений чата -->
+        <div id="chat-thread" role="log" aria-live="polite" class="flex flex-col gap-3.5 max-h-[56vh] overflow-y-auto pr-1 khr-scroll" hidden></div>
+
+        <div id="chat-footer-actions" class="flex items-center justify-between text-xs" style="color:var(--ink-muted);" hidden>
+          <span>Все запросы автоматически сохраняются во вкладке «История»</span>
+          <button type="button" id="btn-clear-chat" class="underline underline-offset-4 hover:opacity-80">Начать новый диалог</button>
+        </div>
+
+        <!-- Топ активных квестов прямо под чатом -->
+        <div id="chat-top-wrap" class="pt-2">
+          <div class="flex items-center justify-between mb-3">
+            <span class="text-xs font-semibold uppercase tracking-widest" style="color:var(--ink-soft);">🏆 Топ активных квестов</span>
+            <button type="button" data-nav="quests" class="text-xs font-medium hover:underline" style="color:var(--accent-light);">Все квесты →</button>
+          </div>
+          <div id="chat-top-quests" class="grid grid-cols-1 md:grid-cols-3 gap-3.5"></div>
+        </div>
+      </section>
+
+      <!-- ==================== 2. КВЕСТЫ ==================== -->
+      <section id="view-quests" class="hidden w-full max-w-5xl mx-auto flex flex-col gap-5 khr-anim-rise">
+        <!-- Быстрое создание квеста (как на макете) -->
+        <div class="khr-input-shell p-2 flex items-center gap-2">
+          <input id="quick-quest-input" type="text" placeholder="Новая цель или квест (нажмите Enter для быстрого создания)…" class="flex-1 min-w-0 px-3 py-2 bg-transparent border-0 outline-none text-sm sm:text-base">
+          <button type="button" id="btn-quick-quest-add" class="khr-btn khr-btn-primary shrink-0">Создать +</button>
+        </div>
+
+        <!-- Горизонтальные фильтры пространств (удобно на телефоне и ПК) -->
+        <div id="quests-space-pills" class="flex items-center gap-2 overflow-x-auto pb-1 khr-scroll"></div>
+
+        <!-- Сводка и общий прогресс -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+          <div class="khr-card p-4">
+            <div class="text-xs mb-1" style="color:var(--ink-muted);">Квесты (Активные / Готово)</div>
+            <div id="stat-quests-ratio" class="text-2xl font-bold">0 / 0</div>
+          </div>
+          <div class="khr-card p-4">
+            <div class="text-xs mb-1" style="color:var(--ink-muted);">Выполнено шагов</div>
+            <div id="stat-done-steps" class="text-2xl font-bold">0 / 0</div>
+          </div>
+          <div class="khr-card p-4 flex flex-col justify-between gap-2">
+            <div class="flex items-center justify-between text-xs" style="color:var(--ink-muted);">
+              <span>Общий прогресс</span>
+              <span id="stat-progress-pct" class="font-semibold" style="color:var(--accent-light);">0%</span>
+            </div>
+            <div class="khr-energy-bar khr-energy-bar--sm">
+              <div class="khr-energy-fill-clip">
+                <div id="stat-progress-bar" class="khr-energy-fill" style="width:0%"></div>
+              </div>
+              <div id="stat-progress-spark" class="khr-energy-spark is-hidden" style="left:0%"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Панель фильтров статуса -->
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 class="text-lg sm:text-xl font-bold m-0">Активные квесты и цели</h2>
+            <p class="text-xs mt-0.5 m-0" style="color:var(--ink-muted);">Раскрывайте шаги для подквестов, запускайте таймеры ⏱ и меняйте порядок ▲/▼</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <div class="inline-flex p-1 rounded-xl" style="background:var(--bg-surface);border:1px solid var(--border);">
+              <button type="button" data-qfilter="all" class="khr-qfilter px-3 py-1.5 rounded-lg text-xs font-medium">Все</button>
+              <button type="button" data-qfilter="active" class="khr-qfilter px-3 py-1.5 rounded-lg text-xs font-medium">Активные</button>
+              <button type="button" data-qfilter="completed" class="khr-qfilter px-3 py-1.5 rounded-lg text-xs font-medium">Готовые</button>
+            </div>
+            <button type="button" id="btn-open-new-quest" class="khr-btn">+ Подробный квест</button>
+          </div>
+        </div>
+
+        <!-- Карточки квестов -->
+        <div id="quests-list" class="flex flex-col gap-4"></div>
+      </section>
+
+      <!-- ==================== 3. КАЛЕНДАРЬ ==================== -->
+      <section id="view-calendar" class="hidden w-full max-w-5xl mx-auto flex flex-col gap-5 khr-anim-rise">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 class="text-lg sm:text-xl font-bold m-0">Календарь и напоминания</h2>
+            <p class="text-xs mt-0.5 m-0" style="color:var(--ink-muted);">Предупреждения заранее (за 1–7 дней) и +15 XP за каждое выполненное событие</p>
+          </div>
+          <button type="button" id="btn-enable-notif" class="khr-btn">🔔 Системные уведомления</button>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+          <!-- Левая колонка: месяц + форма -->
+          <div class="lg:col-span-5 flex flex-col gap-4">
+            <div class="khr-card p-5">
+              <div class="flex items-center justify-between mb-4">
+                <h3 id="cal-month-title" class="text-base font-bold m-0 capitalize">Декабрь 2026</h3>
+                <div class="flex items-center gap-1.5">
+                  <button type="button" id="btn-cal-prev" class="khr-btn !px-2.5 !py-1">‹</button>
+                  <button type="button" id="btn-cal-today" class="khr-btn !px-2.5 !py-1 text-xs">Сегодня</button>
+                  <button type="button" id="btn-cal-next" class="khr-btn !px-2.5 !py-1">›</button>
+                </div>
+              </div>
+              <div class="khr-cal-grid text-center text-[11px] font-semibold mb-2" style="color:var(--ink-muted);">
+                <span>Пн</span><span>Вт</span><span>Ср</span><span>Чт</span><span>Пт</span><span>Сб</span><span>Вс</span>
+              </div>
+              <div id="cal-grid" class="khr-cal-grid"></div>
+            </div>
+
+            <form id="form-new-event" class="khr-card p-5 flex flex-col gap-3">
+              <div class="text-sm font-semibold">+ Новое напоминание</div>
+              <input id="inp-ev-title" type="text" required placeholder="Например: Поздравить маму с ДР" class="khr-field">
+              <div class="grid grid-cols-2 gap-2.5">
+                <input id="inp-ev-date" type="date" required class="khr-field">
+                <input id="inp-ev-time" type="time" value="10:00" class="khr-field">
+              </div>
+              <div class="grid grid-cols-2 gap-2.5">
+                <select id="sel-ev-warn" class="khr-field">
+                  <option value="0">В день события</option>
+                  <option value="1">За 1 день и в день</option>
+                  <option value="3" selected>За 3 дня и в день</option>
+                  <option value="7">За 7 дней и в день</option>
+                </select>
+                <select id="sel-ev-space" class="khr-field"></select>
+              </div>
+              <button type="submit" class="khr-btn khr-btn-primary w-full mt-1">Добавить в календарь +</button>
+            </form>
+          </div>
+
+          <!-- Правая колонка: список событий -->
+          <div class="lg:col-span-7 flex flex-col gap-3">
+            <div class="flex items-center justify-between">
+              <span id="cal-list-title" class="text-xs font-semibold uppercase tracking-widest" style="color:var(--ink-soft);">Ближайшие события</span>
+              <button type="button" id="btn-cal-clear-filter" class="hidden text-xs underline" style="color:var(--accent-light);">Показать все даты</button>
+            </div>
+            <div id="cal-events-list" class="flex flex-col gap-3"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== 4. БАЗА ЗНАНИЙ ==================== -->
+      <section id="view-knowledge" class="hidden w-full max-w-5xl mx-auto flex flex-col gap-5 khr-anim-rise">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 class="text-lg sm:text-xl font-bold m-0">База знаний</h2>
+            <p class="text-xs mt-0.5 m-0" style="color:var(--ink-muted);">Заметки, конспекты и ручные связи с целями (+15 XP за новую заметку)</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <button type="button" id="btn-open-new-note" class="khr-btn khr-btn-primary">+ Новая заметка</button>
+            <button type="button" data-nav="graph" class="khr-btn">Граф связей →</button>
+          </div>
+        </div>
+
+        <div class="khr-card p-4 flex flex-col gap-3">
+          <input id="kb-search" type="text" placeholder="Поиск по заметкам, тегам и прикреплённым файлам…" class="khr-field">
+          <div id="kb-tags-bar" class="flex flex-wrap items-center gap-1.5"></div>
+        </div>
+
+        <div id="kb-cards-list" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+      </section>
+
+      <!-- ==================== 5. ГРАФ СВЯЗЕЙ ==================== -->
+      <section id="view-graph" class="hidden w-full max-w-6xl mx-auto flex flex-col gap-4 khr-anim-rise">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div class="flex flex-wrap items-center gap-2">
+            <button type="button" id="btn-graph-link-mode" class="khr-btn">🔗 Связывание: ВЫКЛ</button>
+            <label class="khr-btn cursor-pointer">
+              <input id="chk-graph-auto" type="checkbox" checked class="accent-purple-500">
+              <span>Автосвязи</span>
+            </label>
+            <div class="inline-flex p-1 rounded-xl" style="background:var(--bg-surface);border:1px solid var(--border);">
+              <button type="button" data-gfilter="all" class="khr-gfilter px-2.5 py-1 rounded-lg text-xs font-medium">Все</button>
+              <button type="button" data-gfilter="quest" class="khr-gfilter px-2.5 py-1 rounded-lg text-xs font-medium">Квесты</button>
+              <button type="button" data-gfilter="note" class="khr-gfilter px-2.5 py-1 rounded-lg text-xs font-medium">Заметки</button>
+            </div>
+          </div>
+          <button type="button" id="btn-graph-new-note" class="khr-btn khr-btn-primary">+ Новая заметка</button>
+        </div>
+
+        <div id="graph-link-banner" class="hidden p-3 rounded-xl text-xs sm:text-sm flex items-center justify-between gap-3" style="background:var(--accent-soft);border:1px solid var(--border-strong);color:var(--accent-light);">
+          <span id="graph-link-hint">Нажмите на первый узел, затем на второй, чтобы соединить их вручную.</span>
+          <button type="button" id="btn-cancel-link-mode" class="khr-btn !py-1 !px-2.5 text-xs">Выйти</button>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+          <!-- Холст графа -->
+          <div class="lg:col-span-8 khr-card p-3.5 flex flex-col gap-3">
+            <div class="flex flex-wrap items-center justify-between gap-2 px-1">
+              <span class="text-xs font-semibold uppercase tracking-wider" style="color:var(--ink-soft);">Интерактивный граф связей</span>
+              <div class="flex items-center gap-1.5">
+                <button type="button" id="btn-graph-zoom-in" class="khr-btn !px-2.5 !py-1">+</button>
+                <button type="button" id="btn-graph-zoom-out" class="khr-btn !px-2.5 !py-1">−</button>
+                <button type="button" id="btn-graph-reset" class="khr-btn !px-2.5 !py-1 text-xs">Сброс</button>
+              </div>
+            </div>
+            <div class="h-[400px] sm:h-[470px] rounded-2xl overflow-hidden relative" style="border:1px solid var(--border);">
+              <canvas id="kb-graph-canvas" class="w-full h-full block"></canvas>
+            </div>
+            <div class="flex flex-wrap items-center gap-4 px-1 text-[11px]" style="color:var(--ink-muted);">
+              <span class="inline-flex items-center gap-1.5"><i class="w-2.5 h-2.5 rounded-full inline-block" style="background:#A855F7;"></i>Заметка</span>
+              <span class="inline-flex items-center gap-1.5"><i class="w-2.5 h-2.5 rounded-full inline-block" style="background:#E879F9;"></i>Квест / Цель</span>
+              <span class="inline-flex items-center gap-1.5"><i class="w-4 h-0.5 inline-block" style="background:#C084FC;"></i>Ручная связь</span>
+            </div>
+          </div>
+
+          <!-- Инспектор узла -->
+          <div class="lg:col-span-4 khr-card p-5 flex flex-col gap-4">
+            <div>
+              <div class="text-[11px] font-semibold uppercase tracking-wider mb-1" style="color:var(--accent-light);">Карточка узла</div>
+              <h3 id="graph-detail-title" class="text-base font-bold m-0">Выберите узел на графе</h3>
+              <p id="graph-detail-summary" class="text-xs sm:text-sm mt-2 leading-relaxed m-0" style="color:var(--ink-soft);">
+                Нажмите на любой узел слева, чтобы посмотреть детали, отредактировать запись или соединить её с квестом.
+              </p>
+              <div id="graph-detail-tags" class="flex flex-wrap gap-1.5 mt-3"></div>
+            </div>
+
+            <div id="graph-inspector-controls" class="hidden flex flex-col gap-4 pt-3" style="border-top:1px solid var(--border);">
+              <div id="graph-linked-preview"></div>
+              <div class="grid grid-cols-2 gap-2">
+                <button type="button" id="btn-graph-edit-node" class="khr-btn">✎ Редактировать</button>
+                <button type="button" id="btn-graph-open-full" class="khr-btn khr-btn-primary">Открыть →</button>
+              </div>
+              <div class="p-3 rounded-xl flex flex-col gap-2" style="background:var(--bg-input);border:1px solid var(--border);">
+                <div class="text-xs font-semibold">Связать вручную:</div>
+                <select id="sel-graph-target" class="khr-field !py-1.5 !text-xs"></select>
+                <input id="inp-graph-link-label" type="text" placeholder="Подпись связи (напр.: основа проекта)" class="khr-field !py-1.5 !text-xs">
+                <button type="button" id="btn-graph-add-link" class="khr-btn khr-btn-primary !py-1.5 text-xs">+ Соединить</button>
+              </div>
+              <div>
+                <div class="text-xs font-semibold mb-2" style="color:var(--ink-soft);">Ручные связи узла:</div>
+                <div id="graph-node-links" class="flex flex-col gap-1.5 max-h-36 overflow-y-auto khr-scroll"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== 6. ИСТОРИЯ ЗАПРОСОВ ==================== -->
+      <section id="view-history" class="hidden w-full max-w-4xl mx-auto flex flex-col gap-5 khr-anim-rise">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 class="text-lg sm:text-xl font-bold m-0">История запросов</h2>
+            <p class="text-xs mt-0.5 m-0" style="color:var(--ink-muted);">Поиск, быстрый повтор и очистка журнала обращений к ИИ</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <button type="button" id="btn-hist-clear-chat" class="khr-btn">Очистить чат</button>
+            <button type="button" id="btn-hist-clear-all" class="khr-btn khr-btn-danger">🗑 Очистить историю</button>
+          </div>
+        </div>
+        <div class="khr-card p-3.5">
+          <input id="history-search" type="text" placeholder="Поиск по истории запросов и ответов…" class="khr-field">
+        </div>
+        <div id="history-list" class="flex flex-col gap-3"></div>
+      </section>
+
+    </main>
+  </div>
+
+  <!-- ==================== МОБИЛЬНАЯ НИЖНЯЯ ПАНЕЛЬ ==================== -->
+  <nav class="khr-mobile-nav" aria-label="Мобильная навигация">
+    <button type="button" data-nav="chat" class="khr-mnav-btn is-active">
+      <span class="text-lg leading-none">💬</span><span>Чат</span>
+    </button>
+    <button type="button" data-nav="quests" class="khr-mnav-btn">
+      <span class="text-lg leading-none">🎯</span><span>Квесты</span>
+    </button>
+    <button type="button" data-nav="calendar" class="khr-mnav-btn">
+      <span class="text-lg leading-none">📅</span><span>Календарь</span>
+    </button>
+    <button type="button" data-nav="knowledge" class="khr-mnav-btn">
+      <span class="text-lg leading-none">📚</span><span>База</span>
+    </button>
+    <button type="button" id="btn-mobile-more" class="khr-mnav-btn">
+      <span class="text-lg leading-none">⋯</span><span>Ещё</span>
+    </button>
+  </nav>
+
+  <!-- ==================== МОДАЛЬНЫЕ ОКНА ==================== -->
+
+  <!-- 1. Общие пространства и группы -->
+  <div id="modal-spaces" class="khr-modal-backdrop" role="dialog" aria-modal="true">
+    <div class="khr-modal-card max-w-2xl khr-scroll">
+      <div class="flex items-center justify-between gap-3 mb-4">
+        <div>
+          <h3 class="text-lg font-bold m-0">👥 Общие пространства и группы</h3>
+          <p class="text-xs mt-0.5 m-0" style="color:var(--ink-muted);">Индивидуальная иконка группы ставится рядом с каждой её целью</p>
+        </div>
+        <button type="button" data-close-modal class="khr-btn !p-2">✕</button>
+      </div>
+      <div id="spaces-modal-list" class="flex flex-col gap-3 mb-5"></div>
+      <form id="form-new-space" class="p-4 rounded-2xl flex flex-col gap-3" style="background:var(--bg-input);border:1px solid var(--border);">
+        <div id="space-form-title" class="text-sm font-semibold" style="color:var(--accent-light);">+ Создать новое пространство</div>
+        <input type="hidden" id="inp-space-edit-id" value="">
+        <div class="grid grid-cols-12 gap-2.5">
+          <select id="sel-space-icon" class="khr-field col-span-3 sm:col-span-2 text-center">
+            <option value="💼">💼</option>
+            <option value="🏠">🏠</option>
+            <option value="👤">👤</option>
+            <option value="🎓">🎓</option>
+            <option value="🚀">🚀</option>
+            <option value="🍳">🍳</option>
+            <option value="💪">💪</option>
+            <option value="🎮">🎮</option>
+            <option value="🛒">🛒</option>
+            <option value="✨">✨</option>
+          </select>
+          <input id="inp-space-name" type="text" required placeholder="Название (напр.: Наша семья / Стартап)" class="khr-field col-span-9 sm:col-span-10">
+        </div>
+        <input id="inp-space-members" type="text" placeholder="Участники через запятую (напр.: Вы, Мама, Папа)" class="khr-field">
+        <div class="flex items-center gap-2">
+          <button type="submit" id="btn-space-submit" class="khr-btn khr-btn-primary flex-1">Сохранить пространство</button>
+          <button type="button" id="btn-space-cancel-edit" class="khr-btn hidden">Отмена</button>
+        </div>
       </form>
     </div>
   </div>
 
-  <!-- МОДАЛКА: НАСТРОЙКИ API -->
-  <div id="m-settings" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/75 backdrop-blur-md">
-    <div class="w-full max-w-lg max-h-[90vh] overflow-y-auto scr rounded-3xl bg-[#181A1E] border border-white/15 p-6 flex flex-col gap-4">
-      <div class="flex justify-between items-center pb-3 border-b border-white/10"><h3 class="text-lg font-semibold">Настройки API</h3><button type="button" data-close="m-settings" class="px-2 text-khrMuted text-lg">×</button></div>
-      <div class="flex flex-col gap-2">
-        <label class="p-3 rounded-xl glass cursor-pointer flex gap-2.5"><input type="radio" name="ai-mode" value="groq" class="mt-1 accent-indigo-400"><div><div class="text-sm font-medium">Groq API (/api/chat)</div><div class="text-xs text-khrMuted">Через сервер Vercel с автоподбором модели.</div></div></label>
-        <label class="p-3 rounded-xl glass cursor-pointer flex gap-2.5"><input type="radio" name="ai-mode" value="demo" class="mt-1 accent-indigo-400"><div><div class="text-sm font-medium">Демо-режим (офлайн)</div><div class="text-xs text-khrMuted">Локальная генерация квестов, таймеров и дат.</div></div></label>
+  <!-- 2. Новый / Редактировать квест -->
+  <div id="modal-quest" class="khr-modal-backdrop" role="dialog" aria-modal="true">
+    <div class="khr-modal-card max-w-xl khr-scroll">
+      <div class="flex items-center justify-between mb-4">
+        <h3 id="modal-quest-title" class="text-lg font-bold m-0">🎯 Новый квест</h3>
+        <button type="button" data-close-modal class="khr-btn !p-2">✕</button>
       </div>
-      <div id="s-groq-box" class="p-3.5 rounded-xl bg-white/[0.03] border border-white/10 flex flex-col gap-3">
-        <input id="s-url" type="text" placeholder="/api/chat" class="w-full px-3 py-2 rounded-lg bg-[#131416] border border-white/15 text-sm outline-none">
-        <div class="grid grid-cols-2 gap-2">
-          <select id="s-model" class="px-3 py-2 rounded-lg bg-[#131416] border border-white/15 text-xs outline-none"><option value="auto">Автовыбор</option><option value="llama-3.3-70b-versatile">Llama 3.3 70B</option><option value="qwen/qwen3-32b">Qwen 3 32B</option></select>
-          <input id="s-key" type="password" placeholder="GROQ_API_KEY (если не в Vercel)" class="px-3 py-2 rounded-lg bg-[#131416] border border-white/15 text-xs outline-none">
+      <form id="form-quest" class="flex flex-col gap-3">
+        <input type="hidden" id="inp-q-id" value="">
+        <input id="inp-q-title" type="text" required placeholder="Название цели или квеста" class="khr-field">
+        <div class="grid grid-cols-2 gap-2.5">
+          <select id="sel-q-space" class="khr-field"></select>
+          <select id="sel-q-tier" class="khr-field">
+            <option value="easy">Малое дело (+30 XP)</option>
+            <option value="medium" selected>Обычный квест (+70 XP)</option>
+            <option value="hard">Сложный квест (+120 XP)</option>
+          </select>
         </div>
-        <div class="flex items-center justify-between"><button type="button" id="btn-test" class="px-3 py-1.5 rounded-lg bg-white/10 text-xs">Проверить</button><span id="test-res" class="text-xs text-khrMuted"></span></div>
-      </div>
-      <div class="flex justify-between items-center pt-2 border-t border-white/10">
-        <button type="button" id="btn-reset-all" class="px-3 py-1.5 rounded-lg bg-rose-500/15 text-rose-300 text-xs">Сбросить всё</button>
-        <div class="flex gap-2"><button type="button" data-close="m-settings" class="px-3 py-1.5 text-sm text-khrSoft">Отмена</button><button type="button" id="btn-save-set" class="px-4 py-1.5 rounded-lg bg-indigo-500 text-white text-sm font-semibold">Сохранить</button></div>
-      </div>
-    </div>
-  </div>
-
-  <!-- МОДАЛКА: НОВЫЙ КВЕСТ -->
-  <div id="m-quest" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/75 backdrop-blur-md">
-    <div class="w-full max-w-lg rounded-3xl bg-[#181A1E] border border-white/15 p-6">
-      <div class="flex justify-between items-center pb-3 border-b border-white/10"><h3 class="text-lg font-semibold">Новый квест</h3><button type="button" data-close="m-quest" class="px-2 text-khrMuted">×</button></div>
-      <form id="f-quest" class="mt-4 flex flex-col gap-3">
-        <input id="nq-title" type="text" required placeholder="Название цели / квеста" class="px-3.5 py-2 rounded-xl bg-[#131416] border border-white/15 text-sm outline-none">
-        <div class="grid grid-cols-2 gap-2">
-          <select id="nq-cat" class="px-3 py-2 rounded-xl bg-[#131416] border border-white/15 text-xs outline-none"><option value="Личное">Личное</option><option value="Учёба">Учёба</option><option value="Работа">Работа</option></select>
-          <select id="nq-space" class="px-3 py-2 rounded-xl bg-[#131416] border border-white/15 text-xs outline-none"></select>
-        </div>
-        <textarea id="nq-steps" rows="4" required placeholder="Шаги (каждый с новой строки; для таймера можно написать в конце «(15 мин)»)" class="px-3.5 py-2 rounded-xl bg-[#131416] border border-white/15 text-sm outline-none scr"></textarea>
-        <div class="flex justify-end gap-2"><button type="button" data-close="m-quest" class="px-4 py-2 text-sm text-khrSoft">Отмена</button><button type="submit" class="px-5 py-2 rounded-xl bg-emerald-500 text-[#0b1110] text-sm font-semibold">Создать</button></div>
+        <input id="inp-q-deadline" type="text" placeholder="Ориентир / время (необязательно, напр.: До 20:00 или 30 мин)" class="khr-field">
+        <textarea id="inp-q-steps" rows="5" placeholder="Шаги (каждый с новой строки; для таймера укажите минуты, напр.: Замариновать 30 мин)" class="khr-field"></textarea>
+        <button type="submit" class="khr-btn khr-btn-primary w-full mt-1">Сохранить квест</button>
       </form>
     </div>
   </div>
 
-  <!-- МОДАЛКИ ЗАМЕТКИ И КВЕСТА -->
-  <div id="m-note-edit" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/75 backdrop-blur-md">
-    <div class="w-full max-w-xl max-h-[90vh] overflow-y-auto scr rounded-3xl bg-[#181A1E] border border-white/15 p-6">
-      <div class="flex justify-between items-center pb-3 border-b border-white/10"><h3 id="ne-head" class="text-lg font-semibold">Заметка</h3><button type="button" data-close="m-note-edit" class="px-2 text-khrMuted">×</button></div>
-      <form id="f-note-edit" class="mt-4 flex flex-col gap-3">
-        <input id="ne-id" type="hidden">
-        <input id="ne-title" type="text" required placeholder="Заголовок" class="px-3.5 py-2 rounded-xl bg-[#131416] border border-white/15 text-sm outline-none">
-        <div class="grid grid-cols-2 gap-2">
-          <select id="ne-cat" class="px-3 py-2 rounded-xl bg-[#131416] border border-white/15 text-xs outline-none"><option value="Учёба">Учёба</option><option value="Работа">Работа</option><option value="Личное">Личное</option></select>
-          <input id="ne-tags" type="text" placeholder="Теги через запятую" class="px-3 py-2 rounded-xl bg-[#131416] border border-white/15 text-xs outline-none">
-        </div>
-        <input id="ne-sum" type="text" placeholder="Краткая суть" class="px-3.5 py-2 rounded-xl bg-[#131416] border border-white/15 text-sm outline-none">
-        <textarea id="ne-body" rows="4" placeholder="Полный текст" class="px-3.5 py-2 rounded-xl bg-[#131416] border border-white/15 text-sm outline-none scr"></textarea>
-        <div><div class="text-xs text-khrSoft mb-1">Связать с квестами и заметками:</div><div id="ne-links" class="max-h-32 overflow-y-auto scr p-2.5 rounded-xl bg-[#131416] border border-white/10 flex flex-col gap-1.5"></div></div>
-        <div class="flex justify-end gap-2"><button type="button" data-close="m-note-edit" class="px-4 py-2 text-sm text-khrSoft">Отмена</button><button type="submit" class="px-5 py-2 rounded-xl bg-indigo-500 text-white text-sm font-semibold">Сохранить</button></div>
-      </form>
-    </div>
-  </div>
-
-  <div id="m-note-view" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/75 backdrop-blur-md">
-    <div class="w-full max-w-2xl max-h-[85vh] overflow-y-auto scr rounded-3xl bg-[#181A1E] border border-white/15 p-6">
-      <div class="flex justify-between items-start gap-3 pb-3 border-b border-white/10">
-        <div><div id="nv-meta" class="text-xs text-khrMuted mb-1"></div><h3 id="nv-title" class="text-lg font-semibold"></h3></div>
-        <div class="flex gap-1"><button type="button" id="btn-nv-edit" class="px-3 py-1 rounded-lg bg-white/10 text-xs">✎ Изменить</button><button type="button" data-close="m-note-view" class="px-2 text-khrMuted">×</button></div>
+  <!-- 3. Новая / Редактировать заметку -->
+  <div id="modal-note" class="khr-modal-backdrop" role="dialog" aria-modal="true">
+    <div class="khr-modal-card max-w-xl khr-scroll">
+      <div class="flex items-center justify-between mb-4">
+        <h3 id="modal-note-title" class="text-lg font-bold m-0">📚 Новая заметка</h3>
+        <button type="button" data-close-modal class="khr-btn !p-2">✕</button>
       </div>
-      <div id="nv-tags" class="flex flex-wrap gap-1.5 mt-3"></div>
-      <div id="nv-links" class="flex flex-wrap gap-1.5 mt-2"></div>
-      <div id="nv-sum" class="mt-3 p-3 rounded-xl bg-indigo-500/10 border border-indigo-400/20 text-sm"></div>
-      <pre id="nv-body" class="mt-3 p-3.5 rounded-xl bg-[#131416] border border-white/10 text-xs sm:text-sm text-khrSoft whitespace-pre-wrap break-words font-sans max-h-72 overflow-y-auto scr"></pre>
-    </div>
-  </div>
-
-  <div id="m-quest-edit" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/75 backdrop-blur-md">
-    <div class="w-full max-w-md rounded-3xl bg-[#181A1E] border border-white/15 p-6">
-      <div class="flex justify-between items-center pb-3 border-b border-white/10"><h3 class="text-base font-semibold">Редактировать квест</h3><button type="button" data-close="m-quest-edit" class="px-2 text-khrMuted">×</button></div>
-      <form id="f-quest-edit" class="mt-4 flex flex-col gap-3">
-        <input id="qe-id" type="hidden">
-        <input id="qe-title" type="text" required class="px-3.5 py-2 rounded-xl bg-[#131416] border border-white/15 text-sm outline-none">
-        <select id="qe-cat" class="px-3.5 py-2 rounded-xl bg-[#131416] border border-white/15 text-sm outline-none"><option value="Личное">Личное</option><option value="Учёба">Учёба</option><option value="Работа">Работа</option></select>
-        <div class="flex justify-end gap-2"><button type="button" data-close="m-quest-edit" class="px-4 py-2 text-sm text-khrSoft">Отмена</button><button type="submit" class="px-5 py-2 rounded-xl bg-emerald-500 text-[#0b1110] text-sm font-semibold">Сохранить</button></div>
+      <form id="form-note" class="flex flex-col gap-3">
+        <input type="hidden" id="inp-n-id" value="">
+        <input id="inp-n-title" type="text" required placeholder="Заголовок заметки" class="khr-field">
+        <select id="sel-n-space" class="khr-field"></select>
+        <textarea id="inp-n-summary" rows="5" required placeholder="Текст заметки, конспекта или идеи…" class="khr-field"></textarea>
+        <input id="inp-n-tags" type="text" placeholder="Теги через запятую (напр.: ИИ, Архитектура, Идея)" class="khr-field">
+        <button type="submit" class="khr-btn khr-btn-primary w-full mt-1">Сохранить заметку</button>
       </form>
     </div>
   </div>
 
-  <script>
-  (function () {
-    'use strict';
-    var KEY = 'hranitel_v7', API_DEF = '/api/chat';
-    var $ = function (id) { return document.getElementById(id); };
-    var uid = function (p) { return (p || 'i') + '-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 6); };
-    var esc = function (s) { return String(s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); };
-    var fmtB = function (b) { return !b ? '0 Б' : b < 1024 ? b + ' Б' : (b/1024).toFixed(1) + ' КБ'; };
-    var pad = function (n) { return n < 10 ? '0' + n : '' + n; };
-    var todayIso = function (addDays) { var d = new Date(); d.setDate(d.getDate() + (addDays || 0)); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); };
-    var nowTime = function () { var d = new Date(); return pad(d.getHours()) + ':' + pad(d.getMinutes()); };
-    var nowStr = function () { var d = new Date(); return d.toLocaleDateString('ru-RU') + ' ' + nowTime(); };
+  <!-- 4. Настройки профиля, темы и ИИ -->
+  <div id="modal-settings" class="khr-modal-backdrop" role="dialog" aria-modal="true">
+    <div class="khr-modal-card max-w-lg khr-scroll">
+      <div class="flex items-center justify-between mb-4">
+        <h3 class="text-lg font-bold m-0">⚙️ Настройки Хранителя</h3>
+        <button type="button" data-close-modal class="khr-btn !p-2">✕</button>
+      </div>
+      <form id="form-settings" class="flex flex-col gap-4">
+        <div>
+          <label class="block text-xs font-semibold mb-1.5" style="color:var(--ink-soft);">Имя игрока в профиле</label>
+          <input id="inp-set-name" type="text" placeholder="Ваше имя" class="khr-field">
+        </div>
+        <div>
+          <label class="block text-xs font-semibold mb-1.5" style="color:var(--ink-soft);">Режим работы ИИ</label>
+          <select id="sel-set-mode" class="khr-field">
+            <option value="groq">Groq ИИ (сервер /api/chat)</option>
+            <option value="demo">Умный Демо-режим (автономно в браузере)</option>
+          </select>
+        </div>
+        <div class="flex items-center justify-between p-3 rounded-xl" style="background:var(--bg-input);border:1px solid var(--border);">
+          <span class="text-xs font-medium">Тема оформления</span>
+          <button type="button" data-theme-toggle class="khr-btn !py-1.5 text-xs">
+            <span class="theme-icon">☀️</span> <span class="theme-label">Светлая</span>
+          </button>
+        </div>
+        <div class="flex flex-wrap items-center justify-between gap-2 pt-3" style="border-top:1px solid var(--border);">
+          <button type="button" id="btn-reset-demo" class="khr-btn khr-btn-danger text-xs">Сбросить демо-данные</button>
+          <button type="submit" class="khr-btn khr-btn-primary">Сохранить</button>
+        </div>
+      </form>
+    </div>
+  </div>
 
-    function beep(times) {
-      try {
-        var ac = new (window.AudioContext || window.webkitAudioContext)();
-        for (var i = 0; i < (times || 2); i++) {
-          var o = ac.createOscillator(), g = ac.createGain();
-          o.type = 'sine'; o.frequency.value = i % 2 ? 880 : 660;
-          g.gain.setValueAtTime(0.12, ac.currentTime + i * 0.22);
-          g.gain.exponentialRampToValueAtTime(0.001, ac.currentTime + i * 0.22 + 0.18);
-          o.connect(g); g.connect(ac.destination);
-          o.start(ac.currentTime + i * 0.22); o.stop(ac.currentTime + i * 0.22 + 0.2);
-        }
-      } catch (e) {}
-    }
-    function notifyBrowser(title, body) {
-      if ('Notification' in window && Notification.permission === 'granted') {
-        try { new Notification(title, { body: body }); } catch (e) {}
-      }
-    }
+  <!-- 5. Мобильное меню «Ещё» -->
+  <div id="modal-more" class="khr-modal-backdrop" role="dialog" aria-modal="true">
+    <div class="khr-modal-card max-w-sm">
+      <div class="flex items-center justify-between mb-4">
+        <h3 class="text-base font-bold m-0">Навигация и пространства</h3>
+        <button type="button" data-close-modal class="khr-btn !p-2">✕</button>
+      </div>
+      <div class="flex flex-col gap-2 mb-4">
+        <button type="button" data-nav="graph" data-close-modal class="khr-btn justify-start">🕸️ Граф связей</button>
+        <button type="button" data-nav="history" data-close-modal class="khr-btn justify-start">🕘 История запросов</button>
+        <button type="button" id="btn-more-spaces" class="khr-btn justify-start">👥 Общие пространства и группы</button>
+        <button type="button" data-open-settings data-close-modal class="khr-btn justify-start">⚙️ Настройки ИИ и профиля</button>
+      </div>
+    </div>
+  </div>
 
-    function parseMin(text) {
-      var m = String(text || '').match(/(\d+)\s*(?:мин|минут)/i);
-      return m ? Math.min(360, Math.max(1, +m[1])) : 0;
-    }
-    function normSubs(arr) {
-      if (!Array.isArray(arr)) return [];
-      return arr.map(function (x) {
-        if (typeof x === 'string') { var t = x.replace(/\*\*/g,'').trim(); return t ? {id:uid('sb'), text:t, done:false, doneBy:''} : null; }
-        if (x && typeof x === 'object') { var tx = String(x.text || x.title || '').replace(/\*\*/g,'').trim(); return tx ? {id:x.id || uid('sb'), text:tx, done:!!x.done, doneBy:x.doneBy||''} : null; }
-        return null;
-      }).filter(Boolean);
-    }
-    function normSteps(arr) {
-      if (!Array.isArray(arr)) return [];
-      return arr.map(function (x) {
-        if (typeof x === 'string') {
-          var t = x.replace(/\*\*/g,'').trim(), tm = parseMin(t);
-          return t ? {id:uid('st'), text:t, details:'', done:false, doneBy:'', doneAt:'', timerMin:tm, warnMin:tm>=25?10:5, substeps:[]} : null;
-        }
-        if (x && typeof x === 'object') {
-          var tx = String(x.text || x.title || '').replace(/\*\*/g,'').trim(); if (!tx) return null;
-          var tMin = Number(x.timerMin || x.minutes || 0) || parseMin(tx);
-          var wMin = Number(x.warnMin || 0) || (tMin >= 25 ? 10 : 5);
-          return { id:x.id || uid('st'), text:tx, details:String(x.details || '').replace(/\*\*/g,'').trim(), done:!!x.done, doneBy:x.doneBy||'', doneAt:x.doneAt||'', timerMin:tMin, warnMin:wMin, substeps:normSubs(x.substeps || x.items) };
-        }
-        return null;
-      }).filter(Boolean);
-    }
+  <!-- Всплывающие уведомления (+XP, Новый уровень, таймеры) -->
+  <div id="khr-toast-host" class="fixed bottom-20 md:bottom-6 right-4 z-[70] flex flex-col gap-2 max-w-xs w-full pointer-events-none"></div>
 
-    function defState() {
-      return {
-        settings: { mode:'groq', proxyUrl:API_DEF, model:'auto', apiKey:'' },
-        activeSpaceId: 'personal',
-        activeMember: 'Вы',
-        spaces: [
-          { id:'personal', name:'Личное', icon:'👤', type:'personal', members:['Вы'] },
-          { id:'family', name:'Семья', icon:'👨‍👩‍👧', type:'group', members:['Вы','Мама','Папа'] },
-          { id:'work', name:'Рабочая группа', icon:'💼', type:'group', members:['Вы','Павел','Ольга'] }
-        ],
-        messages: [], history: [],
-        reminders: [
-          { id:'r-1', title:'Поздравить друга с днём рождения', date:todayIso(2), time:'10:00', leadDays:3, category:'Личное', spaceId:'personal', done:false },
-          { id:'r-2', title:'Синхронизация команды по пилоту «Хранителя»', date:todayIso(0), time:'18:00', leadDays:1, category:'Работа', spaceId:'work', done:false }
-        ],
-        quests: [
-          {
-            id:'q-1', title:'Запустить прототип «Хранитель» на пилоте', category:'Работа', spaceId:'work', createdAt:'Сегодня',
-            steps: [
-              { id:'s-1', text:'Собрать заметки и цели для показа', done:false, doneBy:'', doneAt:'', timerMin:0, warnMin:5, details:'Добавьте 2–3 живых квеста и свяжите их в графе.', substeps:[{id:'sb-1',text:'Проверить граф связей',done:true,doneBy:'Павел'},{id:'sb-2',text:'Собрать отзывы 5 человек',done:false,doneBy:''}] },
-              { id:'s-2', text:'Отрепетировать питч с таймером (15 мин)', done:false, doneBy:'', doneAt:'', timerMin:15, warnMin:5, details:'Нажмите галочку — пойдёт отсчёт 15 минут с предупреждением за 5 минут до конца.', substeps:[] }
-            ]
-          },
-          {
-            id:'q-2', title:'Закупка продуктов на неделю', category:'Личное', spaceId:'family', createdAt:'Сегодня',
-            steps: [
-              { id:'s-3', text:'Купить базовые продукты (общий список семьи)', done:false, doneBy:'', doneAt:'', timerMin:0, warnMin:5, details:'Кто купил — отмечает галочкой, видно всей семье.', substeps:[{id:'sb-3',text:'Молоко 1 л',done:true,doneBy:'Мама'},{id:'sb-4',text:'Куриные бёдра — 1 кг',done:false,doneBy:''},{id:'sb-5',text:'Яйца — 10 шт. и хлеб',done:false,doneBy:''}] }
-            ]
-          },
-          {
-            id:'q-3', title:'Куриные бёдра в маринаде с рисом (4 порции)', category:'Личное', spaceId:'personal', createdAt:'Сегодня',
-            steps: [
-              { id:'s-4', text:'Подготовить ингредиенты (4 порции)', done:false, doneBy:'', doneAt:'', timerMin:0, warnMin:5, details:'Соберите продукты заранее и отмечайте в списке:', substeps:[{id:'sb-6',text:'Куриные бёдра — 700 г (4 шт.)',done:false,doneBy:''},{id:'sb-7',text:'Рис басмати — 250 г',done:false,doneBy:''},{id:'sb-8',text:'Йогурт 120 г, чеснок 3 зуб., лимон 0,5 шт.',done:false,doneBy:''}] },
-              { id:'s-5', text:'Замариновать бёдра (30 мин)', done:false, doneBy:'', doneAt:'', timerMin:30, warnMin:10, details:'Нажмите галочку — включится таймер на 30 мин, за 10 мин Хранитель напомнит подготовить сковороду.', substeps:[] },
-              { id:'s-6', text:'Варить рис под крышкой (15 мин)', done:false, doneBy:'', doneAt:'', timerMin:15, warnMin:5, details:'Варите на тихом огне 15 мин; за 5 мин придёт предупреждение, а в конце сигнал выключать плиту.', substeps:[] }
-            ]
-          }
-        ],
-        knowledge: [
-          { id:'n-1', title:'Архитектура ИИ-памяти «Хранитель»', category:'Работа', date:'Сегодня', tags:['ИИ','Архитектура','NeuroNet'], files:[], summary:'Двухконтурная система персональной памяти: граф знаний, квесты с таймерами и общие пространства.', content:'«Хранитель» объединяет заметки, цели, напоминания и общие семейные/рабочие пространства.' }
-        ],
-        links: [{ id:'l-1', sourceId:'n-1', targetId:'q-1', label:'основа проекта' }]
-      };
-    }
-
-    function load() {
-      try {
-        var r = localStorage.getItem(KEY), d = defState();
-        if (!r) {
-          var old = localStorage.getItem('hranitel_v6') || localStorage.getItem('hranitel_mvp_v5');
-          if (old) { var op = JSON.parse(old); if (op && op.settings) d.settings = Object.assign({}, d.settings, op.settings, {model:'auto'}); }
-          return d;
-        }
-        var p = JSON.parse(r);
-        return {
-          settings: Object.assign({}, d.settings, p.settings || {}),
-          activeSpaceId: p.activeSpaceId || 'personal',
-          activeMember: p.activeMember || 'Вы',
-          spaces: Array.isArray(p.spaces) && p.spaces.length ? p.spaces : d.spaces,
-          messages: Array.isArray(p.messages) ? p.messages : [],
-          history: Array.isArray(p.history) ? p.history : [],
-          reminders: Array.isArray(p.reminders) ? p.reminders : d.reminders,
-          quests: Array.isArray(p.quests) ? p.quests.map(function (q) { return Object.assign({spaceId:'personal'}, q, {steps:normSteps(q.steps)}); }) : d.quests,
-          knowledge: Array.isArray(p.knowledge) ? p.knowledge : d.knowledge,
-          links: Array.isArray(p.links) ? p.links : d.links
-        };
-      } catch (e) { return defState(); }
-    }
-
-    var st = load(), tab = 'chat', qFilt = 'all', kbTag = 'Все', gFilt = 'all', chatCat = 'auto';
-    var showAllSpaces = false, autoLinks = true, linkMode = false, linkFirst = null;
-    var files = [], busy = false, openSteps = {}, editStep = null, stepCtx = null, viewNoteId = null;
-    var activeTimers = {}; // { stepId: { questId, stepId, title, leftSec, totalSec, warnMin, warned, finished } }
-    var calYear = new Date().getFullYear(), calMonth = new Date().getMonth(), calSelectedDate = '';
-
-    // Импорт общей группы из ссылки #group=...
-    (function checkSharedHash() {
-      if (!location.hash.startsWith('#group=')) return;
-      try {
-        var json = decodeURIComponent(escape(atob(location.hash.slice(7))));
-        var data = JSON.parse(json);
-        if (data && data.space && data.space.name) {
-          var ex = st.spaces.find(function (s) { return s.id === data.space.id; });
-          if (!ex) st.spaces.push(data.space);
-          (data.quests || []).forEach(function (q) {
-            if (!st.quests.some(function (x) { return x.id === q.id; })) st.quests.unshift(Object.assign({}, q, {steps:normSteps(q.steps)}));
-          });
-          st.activeSpaceId = data.space.id;
-          history.replaceState(null, '', location.pathname);
-        }
-      } catch (e) {}
-    })();
-
-    function getSpace(id) { return st.spaces.find(function (s) { return s.id === (id || st.activeSpaceId); }) || st.spaces[0]; }
-    function save() { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) {} updBadges(); }
-    var tTimer = null;
-    function toast(txt, err) {
-      $('toast-txt').textContent = txt;
-      $('toast-dot').className = 'w-2 h-2 rounded-full ' + (err ? 'bg-rose-400' : 'bg-emerald-400');
-      $('toast').classList.remove('opacity-0','translate-y-3');
-      clearTimeout(tTimer); tTimer = setTimeout(function () { $('toast').classList.add('opacity-0','translate-y-3'); }, 2700);
-    }
-    function openM(id) { var m = $(id); if (m) { m.classList.remove('hidden'); m.classList.add('flex'); } }
-    function closeM(id) { var m = $(id); if (m) { m.classList.add('hidden'); m.classList.remove('flex'); } }
-    document.querySelectorAll('[data-close]').forEach(function (b) { b.onclick = function () { closeM(b.dataset.close); }; });
-    ['m-settings','m-quest','m-note-edit','m-note-view','m-quest-edit','m-groups'].forEach(function (id) { $(id).onclick = function (e) { if (e.target === $(id)) closeM(id); }; });
-
-    /* === ПРОСТРАНСТВА / ГРУППЫ === */
-    function renderSpaceSelectors() {
-      var sp = getSpace();
-      $('sel-space').innerHTML = st.spaces.map(function (s) { return '<option value="' + s.id + '">' + s.icon + ' ' + esc(s.name) + '</option>'; }).join('');
-      $('sel-space').value = sp.id;
-      var ms = $('sel-member');
-      if (sp.type === 'group') {
-        ms.classList.remove('hidden');
-        var mems = sp.members && sp.members.length ? sp.members : ['Вы'];
-        if (mems.indexOf(st.activeMember) === -1) st.activeMember = mems[0];
-        ms.innerHTML = mems.map(function (m) { return '<option value="' + esc(m) + '">' + esc(m) + '</option>'; }).join('');
-        ms.value = st.activeMember;
-      } else {
-        ms.classList.add('hidden');
-        st.activeMember = 'Вы';
-      }
-      $('chat-space-hint').textContent = 'Пространство: ' + sp.icon + ' ' + sp.name + (sp.type === 'group' ? ' (' + st.activeMember + ')' : '');
-      $('nq-space').innerHTML = st.spaces.map(function (s) { return '<option value="' + s.id + '">' + s.icon + ' ' + esc(s.name) + '</option>'; }).join('');
-      $('nq-space').value = sp.id;
-    }
-    $('sel-space').onchange = function () { st.activeSpaceId = this.value; save(); renderSpaceSelectors(); renderAllActive(); toast('Пространство: ' + getSpace().name); };
-    $('sel-member').onchange = function () { st.activeMember = this.value; save(); renderSpaceSelectors(); toast('Вы действуете как: ' + st.activeMember); };
-
-    var editSpaceId = null;
-    function renderGroupsModal() {
-      var box = $('groups-list'); box.innerHTML = '';
-      var icons = ['👤','👨‍👩‍👧','💼','🎓','🏠','🚀','❤️','⭐'];
-      st.spaces.forEach(function (sp) {
-        var cnt = st.quests.filter(function (q) { return q.spaceId === sp.id; }).length;
-        var el = document.createElement('div');
-        el.className = 'p-3.5 rounded-2xl glass flex flex-col gap-2';
-        if (editSpaceId === sp.id) {
-          var iconOpts = (icons.indexOf(sp.icon) === -1 ? [sp.icon] : []).concat(icons)
-            .map(function (ic) { return '<option value="' + ic + '"' + (ic === sp.icon ? ' selected' : '') + '>' + ic + '</option>'; }).join('');
-          el.innerHTML =
-            '<form data-save-sp="' + sp.id + '" class="flex flex-col gap-2.5">' +
-              '<div class="text-xs font-semibold text-indigo-300">Редактирование пространства</div>' +
-              '<div class="grid grid-cols-4 gap-2">' +
-                '<select name="icon" class="px-2 py-1.5 rounded-xl bg-[#131416] border border-white/15 text-sm outline-none">' + iconOpts + '</select>' +
-                '<input name="name" type="text" required value="' + esc(sp.name) + '" placeholder="Название группы" class="col-span-3 px-3 py-1.5 rounded-xl bg-[#131416] border border-white/15 text-sm outline-none">' +
-              '</div>' +
-              (sp.type === 'group' ? '<div><div class="text-[11px] text-khrMuted mb-1">Участники (через запятую):</div><input name="members" type="text" value="' + esc((sp.members || []).join(', ')) + '" class="w-full px-3 py-1.5 rounded-xl bg-[#131416] border border-white/15 text-xs outline-none"></div>' : '') +
-              '<div class="flex justify-end gap-2 pt-1">' +
-                '<button type="button" data-cancel-sp="1" class="px-3 py-1 rounded-lg hover:bg-white/10 text-xs text-khrSoft">Отмена</button>' +
-                '<button type="submit" class="px-3.5 py-1 rounded-lg bg-indigo-500 hover:bg-indigo-400 text-xs font-semibold text-white">Сохранить</button>' +
-              '</div>' +
-            '</form>';
-        } else {
-          var memHtml = sp.type === 'group'
-            ? '<div class="text-xs text-khrSoft flex flex-wrap items-center gap-1.5">Участники: ' +
-              (sp.members || []).map(function (m) {
-                var rmBtn = (sp.members || []).length > 1 ? '<button type="button" data-rm-mem="' + sp.id + '|' + esc(m) + '" class="ml-1 text-khrMuted hover:text-rose-300" title="Удалить участника">×</button>' : '';
-                return '<span class="inline-flex items-center px-2 py-0.5 rounded bg-white/[0.06]">' + esc(m) + rmBtn + '</span>';
-              }).join('') +
-              '<button type="button" data-add-mem="' + sp.id + '" class="px-2 py-0.5 rounded bg-white/10 hover:bg-white/20 text-indigo-200">+ Участник</button></div>'
-            : '';
-          el.innerHTML =
-            '<div class="flex items-center justify-between gap-2 flex-wrap">' +
-              '<div class="font-medium text-sm">' + sp.icon + ' ' + esc(sp.name) + ' <span class="text-xs text-khrMuted">(' + cnt + ' квестов)</span></div>' +
-              '<div class="flex gap-1.5 flex-wrap">' +
-                '<button type="button" data-use-sp="' + sp.id + '" class="px-2.5 py-1 rounded-lg bg-indigo-500/20 text-xs text-indigo-200">' + (st.activeSpaceId === sp.id ? 'Активно ✓' : 'Открыть') + '</button>' +
-                '<button type="button" data-edit-sp="' + sp.id + '" class="px-2.5 py-1 rounded-lg bg-white/[0.08] hover:bg-white/[0.15] text-xs text-khrInk">✎ Изменить</button>' +
-                (sp.type === 'group' ? '<button type="button" data-share-sp="' + sp.id + '" class="px-2.5 py-1 rounded-lg bg-cyan-500/20 text-xs text-cyan-200">🔗 Ссылка</button>' : '') +
-                (sp.id !== 'personal' ? '<button type="button" data-del-sp="' + sp.id + '" class="px-2 py-1 rounded-lg hover:bg-rose-500/20 text-xs text-khrMuted">🗑</button>' : '') +
-              '</div>' +
-            '</div>' + memHtml;
-        }
-        box.appendChild(el);
-      });
-    }
-    $('btn-groups').onclick = function () { editSpaceId = null; renderGroupsModal(); openM('m-groups'); };
-    $('groups-list').onclick = function (e) {
-      var ed = e.target.closest('[data-edit-sp]'); if (ed) { editSpaceId = ed.dataset.editSp; renderGroupsModal(); return; }
-      if (e.target.closest('[data-cancel-sp]')) { editSpaceId = null; renderGroupsModal(); return; }
-      var rm = e.target.closest('[data-rm-mem]');
-      if (rm) {
-        var p = rm.dataset.rmMem.split('|'), sp0 = st.spaces.find(function (s) { return s.id === p[0]; });
-        if (sp0 && sp0.members.length > 1) {
-          sp0.members = sp0.members.filter(function (m) { return m !== p[1]; });
-          save(); renderSpaceSelectors(); renderGroupsModal(); toast('Участник удалён');
-        }
-        return;
-      }
-      var u = e.target.closest('[data-use-sp]'); if (u) { st.activeSpaceId = u.dataset.useSp; save(); renderSpaceSelectors(); renderGroupsModal(); renderAllActive(); return; }
-      var am = e.target.closest('[data-add-mem]');
-      if (am) {
-        var nm = prompt('Имя нового участника (например: Сестра, Иван):');
-        var sp = st.spaces.find(function (s) { return s.id === am.dataset.addMem; });
-        if (nm && nm.trim() && sp) { sp.members.push(nm.trim()); save(); renderSpaceSelectors(); renderGroupsModal(); toast('Участник добавлен'); }
-        return;
-      }
-      var sh = e.target.closest('[data-share-sp]');
-      if (sh) {
-        var sp2 = st.spaces.find(function (s) { return s.id === sh.dataset.shareSp; });
-        var qs = st.quests.filter(function (q) { return q.spaceId === sp2.id; });
-        var hash = '#group=' + btoa(unescape(encodeURIComponent(JSON.stringify({space:sp2, quests:qs}))));
-        var url = location.origin + location.pathname + hash;
-        navigator.clipboard ? navigator.clipboard.writeText(url).then(function () { toast('Ссылка на группу скопирована!'); }) : prompt('Скопируйте ссылку:', url);
-        return;
-      }
-      var dl = e.target.closest('[data-del-sp]');
-      if (dl) {
-        var sid = dl.dataset.delSp;
-        st.spaces = st.spaces.filter(function (s) { return s.id !== sid; });
-        if (st.activeSpaceId === sid) st.activeSpaceId = 'personal';
-        save(); renderSpaceSelectors(); renderGroupsModal(); renderAllActive(); toast('Группа удалена');
-      }
-    };
-    $('groups-list').onsubmit = function (e) {
-      var f = e.target.closest('[data-save-sp]'); if (!f) return;
-      e.preventDefault();
-      var sp = st.spaces.find(function (s) { return s.id === f.dataset.saveSp; });
-      if (!sp) return;
-      var newName = f.elements.name.value.trim();
-      if (newName) sp.name = newName;
-      sp.icon = f.elements.icon.value || sp.icon;
-      if (sp.type === 'group' && f.elements.members) {
-        var mems = f.elements.members.value.split(',').map(function (x) { return x.trim(); }).filter(Boolean);
-        sp.members = mems.length ? mems : ['Вы'];
-      }
-      editSpaceId = null;
-      save(); renderSpaceSelectors(); renderGroupsModal(); renderAllActive(); toast('Пространство обновлено ✓');
-    };
-    $('f-group').onsubmit = function (e) {
-      e.preventDefault();
-      var name = $('ng-name').value.trim(); if (!name) return;
-      var mems = $('ng-members').value.split(',').map(function (x) { return x.trim(); }).filter(Boolean);
-      if (!mems.length) mems = ['Вы'];
-      var ns = { id:uid('sp'), name:name, icon:$('ng-icon').value, type:'group', members:mems };
-      st.spaces.push(ns); st.activeSpaceId = ns.id;
-      $('ng-name').value = ''; $('ng-members').value = '';
-      save(); renderSpaceSelectors(); renderGroupsModal(); renderAllActive(); toast('Создана группа: ' + name);
-    };
-
-    /* === НАВИГАЦИЯ И БЕЙДЖИ === */
-    function daysDiff(iso) {
-      var t = new Date(); t.setHours(0,0,0,0);
-      var d = new Date(iso + 'T00:00:00');
-      return Math.round((d - t) / 86400000);
-    }
-    function updBadges() {
-      var dueRem = st.reminders.filter(function (r) { var df = daysDiff(r.date); return !r.done && df <= (Number(r.leadDays) || 3); }).length;
-      var m = { chat:st.messages.length, quests:st.quests.length, rem:dueRem || st.reminders.length, kb:st.knowledge.length, links:st.links.length, history:st.history.length };
-      document.querySelectorAll('[data-badge]').forEach(function (el) { el.textContent = m[el.dataset.badge] || 0; });
-    }
-    function updStatus() {
-      var g = st.settings.mode === 'groq';
-      $('status-dot').className = 'w-2 h-2 rounded-full ' + (g ? 'bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,.7)]' : 'bg-amber-400');
-      $('status-label').textContent = g ? 'Groq ИИ' : 'Демо';
-    }
-    function renderAllActive() {
-      renderTopGoals();
-      renderUpcomingBar();
-      if (tab === 'quests') renderQuests();
-      if (tab === 'calendar') renderCalendar();
-      if (tab === 'knowledge') renderKB();
-      if (tab === 'graph') { buildGraph(); renderInspector(); setTimeout(drawGraph, 30); }
-      if (tab === 'history') renderHist();
-    }
-    function go(name) {
-      tab = name;
-      ['chat','quests','calendar','knowledge','graph','history'].forEach(function (k) { $('view-' + k).classList.toggle('hidden', k !== name); });
-      document.querySelectorAll('.tab-btn').forEach(function (b) {
-        var a = b.dataset.nav === name;
-        b.classList.toggle('bg-white/[0.13]', a); b.classList.toggle('text-khrInk', a); b.classList.toggle('text-khrMuted', !a);
-      });
-      renderAllActive();
-    }
-    document.querySelectorAll('[data-nav]').forEach(function (el) { el.onclick = function () { go(el.dataset.nav); }; });
-
-    /* === ТОП-4 ТЕКУЩИХ ЦЕЛЕЙ (В ЧАТЕ И В КВЕСТАХ) === */
-    function catCls(c) { return c==='Учёба'?'bg-indigo-500/15 text-indigo-200 border-indigo-400/30':c==='Работа'?'bg-emerald-500/15 text-emerald-200 border-emerald-400/30':'bg-amber-500/15 text-amber-200 border-amber-400/30'; }
-    function renderTopGoals() {
-      var active = st.quests.filter(function (q) { return !(q.steps.length && q.steps.every(function (s) { return s.done; })); });
-      // Сначала квесты текущего пространства, потом остальные — до 4 штук
-      active.sort(function (a, b) { return (b.spaceId === st.activeSpaceId ? 1 : 0) - (a.spaceId === st.activeSpaceId ? 1 : 0); });
-      var top = active.slice(0, 4);
-      var html = top.length ? top.map(function (q) {
-        var d = q.steps.filter(function (s) { return s.done; }).length, t = q.steps.length, p = t ? Math.round(d/t*100) : 0;
-        var sp = getSpace(q.spaceId);
-        var next = q.steps.find(function (s) { return !s.done; });
-        return '<button type="button" data-jump-q="' + q.id + '" class="p-3 rounded-2xl glass glass-h text-left flex flex-col justify-between gap-2">' +
-          '<div><div class="flex items-center justify-between gap-1 mb-1"><span class="px-1.5 py-0.5 rounded text-[10px] border ' + catCls(q.category) + '">' + esc(q.category) + '</span><span class="text-[10px] text-cyan-300 truncate">' + sp.icon + ' ' + esc(sp.name) + '</span></div>' +
-          '<div class="text-xs font-semibold text-khrInk line-clamp-2">' + esc(q.title) + '</div>' +
-          (next ? '<div class="text-[11px] text-khrMuted mt-1 truncate">→ ' + esc(next.text) + '</div>' : '') + '</div>' +
-          '<div class="flex items-center gap-2"><div class="flex-1 h-1.5 rounded-full bg-white/10 overflow-hidden"><div class="h-full bg-emerald-400" style="width:' + p + '%"></div></div><span class="text-[10px] text-emerald-300 font-medium">' + p + '%</span></div>' +
-        '</button>';
-      }).join('') : '<div class="col-span-full p-3 rounded-xl glass text-xs text-khrMuted text-center">Все текущие цели выполнены! Напишите новую цель в чат.</div>';
-      $('chat-top-grid').innerHTML = html;
-      $('quests-top-grid').innerHTML = html;
-      $('quests-space-badge').textContent = 'Активно: ' + getSpace().icon + ' ' + getSpace().name;
-    }
-    ['chat-top-grid','quests-top-grid'].forEach(function (id) {
-      $(id).onclick = function (e) {
-        var b = e.target.closest('[data-jump-q]'); if (!b) return;
-        var q = st.quests.find(function (x) { return x.id === b.dataset.jumpQ; });
-        if (q) {
-          st.activeSpaceId = q.spaceId || 'personal';
-          if (q.steps[0]) openSteps[q.steps[0].id] = true;
-          save(); renderSpaceSelectors(); go('quests');
-        }
-      };
-    });
-
-   /* === ЖИВЫЕ ТАЙМЕРЫ С ПАУЗОЙ, СБРОСОМ И СОХРАНЕНИЕМ ПОСЛЕ F5 === */
-    var TIMERS_KEY = 'hranitel_v7_timers', lastSavedTimers = '';
-    function loadTimers() {
-      try {
-        var raw = localStorage.getItem(TIMERS_KEY);
-        var obj = raw ? JSON.parse(raw) : {};
-        return (obj && typeof obj === 'object') ? obj : {};
-      } catch (e) { return {}; }
-    }
-    function saveTimers() {
-      try {
-        var s = JSON.stringify(activeTimers);
-        if (s !== lastSavedTimers) { localStorage.setItem(TIMERS_KEY, s); lastSavedTimers = s; }
-      } catch (e) {}
-    }
-    activeTimers = loadTimers();
-
-    function fmtClock(sec) {
-      var s = Math.max(0, Math.floor(sec)), m = Math.floor(s / 60), r = s % 60;
-      return pad(m) + ':' + pad(r);
-    }
-    function startStepTimer(qId, sId) {
-      var q = st.quests.find(function (x) { return x.id === qId; });
-      var s = q && q.steps.find(function (x) { return x.id === sId; });
-      if (!s || !s.timerMin) return;
-      var total = s.timerMin * 60, wMin = s.warnMin || (s.timerMin >= 25 ? 10 : 5);
-      activeTimers[sId] = { questId:qId, stepId:sId, title:s.text, leftSec:total, totalSec:total, endAt:Date.now() + total * 1000, paused:false, warnMin:wMin, warned:false, finished:false };
-      saveTimers(); beep(1);
-      toast('⏱ Таймер на ' + s.timerMin + ' мин запущен! Напомню за ' + wMin + ' мин и по окончании.');
-      renderTimersBar();
-      if (tab === 'quests') renderQuests();
-    }
-    function renderTimersBar() {
-      saveTimers();
-      var keys = Object.keys(activeTimers), bar = $('active-timers-bar');
-      bar.classList.toggle('hidden', !keys.length);
-      updLiveBarsWrap();
-      if (!keys.length) return;
-      bar.innerHTML = keys.map(function (k) {
-        var t = activeTimers[k];
-        var cls = t.finished ? 'bg-rose-500/20 border-rose-400/50 text-rose-100'
-          : t.paused ? 'bg-white/[0.08] border-white/25 text-khrSoft'
-          : t.warned ? 'bg-amber-500/20 border-amber-400/50 text-amber-100'
-          : 'bg-indigo-500/20 border-indigo-400/40 text-indigo-100';
-        var icon = t.finished ? '🔔 ВРЕМЯ ВЫШЛО:' : t.paused ? '⏸ ПАУЗА:' : t.warned ? '⚠️ СКОРО СНИМАТЬ:' : '⏱';
-        return '<div class="inline-flex flex-wrap items-center gap-1.5 px-3 py-1 rounded-xl border text-xs ' + cls + '">' +
-          '<span>' + icon + ' <b>' + esc(t.title.slice(0,26)) + '</b> — <b class="font-mono">' + fmtClock(t.leftSec) + '</b></span>' +
-          (!t.finished ? '<button type="button" data-t-pause="' + k + '" class="px-2 py-0.5 rounded bg-black/30 hover:bg-black/50">' + (t.paused ? '▶ Старт' : '⏸ Пауза') + '</button>' : '') +
-          '<button type="button" data-t-reset="' + k + '" class="px-1.5 py-0.5 rounded bg-black/30 hover:bg-black/50" title="Сбросить на начальное время">↺ Сброс</button>' +
-          '<button type="button" data-t-plus="' + k + '" class="px-1.5 py-0.5 rounded bg-black/30 hover:bg-black/50">+5м</button>' +
-          '<button type="button" data-t-done="' + k + '" class="px-1.5 py-0.5 rounded bg-emerald-500/30 hover:bg-emerald-500/50 text-emerald-100">✓ Готово</button>' +
-          '<button type="button" data-t-stop="' + k + '" class="px-1.5 py-0.5 rounded bg-rose-500/25 hover:bg-rose-500/45 text-rose-100" title="Полностью отменить таймер">✕</button>' +
-        '</div>';
-      }).join('');
-    }
-    $('active-timers-bar').onclick = function (e) {
-      var ps = e.target.closest('[data-t-pause]');
-      if (ps && activeTimers[ps.dataset.tPause]) {
-        var tp = activeTimers[ps.dataset.tPause];
-        if (!tp.paused) {
-          tp.leftSec = tp.endAt ? Math.max(0, Math.ceil((tp.endAt - Date.now()) / 1000)) : tp.leftSec;
-          tp.paused = true; tp.endAt = null;
-          toast('⏸ Таймер на паузе');
-        } else {
-          tp.paused = false; tp.endAt = Date.now() + tp.leftSec * 1000;
-          toast('▶ Таймер продолжен');
-        }
-        renderTimersBar(); if (tab === 'quests') renderQuests(); return;
-      }
-      var rs = e.target.closest('[data-t-reset]');
-      if (rs && activeTimers[rs.dataset.tReset]) {
-        var tr = activeTimers[rs.dataset.tReset];
-        tr.leftSec = tr.totalSec; tr.paused = true; tr.endAt = null; tr.warned = false; tr.finished = false;
-        renderTimersBar(); if (tab === 'quests') renderQuests();
-        toast('↺ Таймер сброшен на ' + fmtClock(tr.totalSec) + ' (пауза)'); return;
-      }
-      var p = e.target.closest('[data-t-plus]');
-      if (p && activeTimers[p.dataset.tPlus]) {
-        var t = activeTimers[p.dataset.tPlus];
-        t.leftSec += 300; t.totalSec = Math.max(t.totalSec, t.leftSec); t.finished = false;
-        if (!t.paused) t.endAt = Date.now() + t.leftSec * 1000;
-        renderTimersBar(); if (tab === 'quests') renderQuests(); return;
-      }
-      var d = e.target.closest('[data-t-done]');
-      if (d && activeTimers[d.dataset.tDone]) {
-        var t2 = activeTimers[d.dataset.tDone];
-        var q = st.quests.find(function (x) { return x.id === t2.questId; }), s = q && q.steps.find(function (x) { return x.id === t2.stepId; });
-        if (s) { s.done = true; s.doneBy = st.activeMember; s.doneAt = nowTime(); }
-        delete activeTimers[d.dataset.tDone]; save(); renderTimersBar(); renderAllActive(); toast('Шаг завершён ✓'); return;
-      }
-      var stp = e.target.closest('[data-t-stop]');
-      if (stp) { delete activeTimers[stp.dataset.tStop]; renderTimersBar(); if (tab === 'quests') renderQuests(); toast('Таймер полностью сброшен'); }
-    };
-    function tickTimers() {
-      var keys = Object.keys(activeTimers), changed = false, now = Date.now();
-      keys.forEach(function (k) {
-        var t = activeTimers[k]; if (!t || t.paused || t.finished) return;
-        if (!t.endAt) t.endAt = now + (t.leftSec || 0) * 1000;
-        var left = Math.max(0, Math.ceil((t.endAt - now) / 1000));
-        if (left !== t.leftSec) { t.leftSec = left; changed = true; }
-        var warnSec = (t.warnMin || 5) * 60;
-        if (!t.warned && t.totalSec > warnSec && t.leftSec <= warnSec && t.leftSec > 0) {
-          t.warned = true; changed = true; beep(2);
-          toast('⚠️ Осталось ' + t.warnMin + ' мин: скоро пора выключать/снимать «' + t.title + '»!');
-          notifyBrowser('Скоро выключать/снимать!', 'Осталось ' + t.warnMin + ' мин: ' + t.title);
-        }
-        if (t.leftSec <= 0) {
-          t.leftSec = 0; t.finished = true; t.paused = false; t.endAt = null; changed = true; beep(4);
-          toast('🔔 Время вышло! Пора снимать/выключать: «' + t.title + '»', true);
-          notifyBrowser('Время вышло! — Хранитель', 'Пора завершать: ' + t.title);
-        }
-      });
-      if (changed) {
-        renderTimersBar();
-        if (tab === 'quests') {
-          keys.forEach(function (k) {
-            var el = document.querySelector('[data-live-clk="' + k + '"]');
-            if (el && activeTimers[k]) el.textContent = (activeTimers[k].paused ? '⏸ ' : '') + fmtClock(activeTimers[k].leftSec);
-          });
-        }
-      }
-    }
-    setInterval(tickTimers, 1000);
-    setTimeout(function () { tickTimers(); renderTimersBar(); }, 50);
-
-    /* === КАЛЕНДАРЬ И НАПОМИНАНИЯ === */
-    function updLiveBarsWrap() {
-      var hasT = !$('active-timers-bar').classList.contains('hidden'), hasR = !$('upcoming-rem-bar').classList.contains('hidden');
-      $('live-bars').classList.toggle('hidden', !hasT && !hasR);
-    }
-    function renderUpcomingBar() {
-      var tIso = todayIso(0);
-      var due = st.reminders.filter(function (r) {
-        var df = daysDiff(r.date);
-        if (r.done || df > (Number(r.leadDays) || 3)) return false;
-        if (df > 0 && r.snoozedDay === tIso) return false;
-        return true;
-      });
-      var bar = $('upcoming-rem-bar');
-      bar.classList.toggle('hidden', !due.length);
-      updLiveBarsWrap();
-      if (!due.length) return;
-      bar.innerHTML = due.slice(0, 3).map(function (r) {
-        var df = daysDiff(r.date);
-        var tag = df < 0 ? 'Просрочено' : df === 0 ? 'СЕГОДНЯ' : df === 1 ? 'ЗАВТРА' : ('Через ' + df + ' дн.');
-        var cls = df <= 0 ? 'bg-emerald-500/20 border-emerald-400/45 text-emerald-100' : 'bg-amber-500/15 border-amber-400/40 text-amber-100';
-        var btn = df > 0
-          ? '<button type="button" data-rsnooze="' + r.id + '" class="px-2 py-0.5 rounded bg-black/25 hover:bg-black/45" title="Скрыть на сегодня, напомню снова ближе к дате и в сам день">Ок, помню</button>'
-          : '<button type="button" data-rdone="' + r.id + '" class="px-2 py-0.5 rounded bg-black/25 hover:bg-emerald-500/40" title="Отметить выполненным">✓ Готово</button>';
-        return '<div class="inline-flex items-center gap-2 px-3 py-1 rounded-xl border text-xs ' + cls + '">' +
-          '<span>📅 <b>' + tag + '</b>: ' + esc(r.title) + (r.time ? ' (' + r.time + ')' : '') + '</span>' + btn +
-        '</div>';
-      }).join('');
-    }
-    $('upcoming-rem-bar').onclick = function (e) {
-      var sn = e.target.closest('[data-rsnooze]');
-      if (sn) {
-        var rs = st.reminders.find(function (x) { return x.id === sn.dataset.rsnooze; });
-        if (rs) { rs.snoozedDay = todayIso(0); save(); renderUpcomingBar(); toast('Скрыто на сегодня — напомню снова в день события 📅'); }
-        return;
-      }
-      var b = e.target.closest('[data-rdone]'); if (!b) return;
-      var r = st.reminders.find(function (x) { return x.id === b.dataset.rdone; });
-      if (r) { r.done = true; save(); renderUpcomingBar(); if (tab === 'calendar') renderCalendar(); toast('Напоминание выполнено ✓'); }
-    };
-
-    function renderCalendar() {
-      var months = ['январь','февраль','март','апрель','май','июнь','июль','август','сентябрь','октябрь','ноябрь','декабрь'];
-      $('cal-month-title').textContent = months[calMonth] + ' ' + calYear;
-      var first = new Date(calYear, calMonth, 1), startDow = (first.getDay() + 6) % 7;
-      var daysInMonth = new Date(calYear, calMonth + 1, 0).getDate();
-      var tIso = todayIso(0), grid = $('cal-grid'); grid.innerHTML = '';
-      for (var e = 0; e < startDow; e++) grid.innerHTML += '<div></div>';
-      for (var d = 1; d <= daysInMonth; d++) {
-        var iso = calYear + '-' + pad(calMonth + 1) + '-' + pad(d);
-        var hasR = st.reminders.some(function (r) { return r.date === iso && !r.done; });
-        var isT = iso === tIso, isS = iso === calSelectedDate;
-        grid.innerHTML += '<button type="button" data-cdate="' + iso + '" class="h-9 rounded-lg text-xs flex flex-col items-center justify-center relative ' +
-          (isS ? 'bg-indigo-500 text-white font-semibold' : isT ? 'bg-white/[0.12] border border-indigo-400/50 text-white font-semibold' : 'hover:bg-white/[0.08] text-khrSoft') + '">' +
-          '<span>' + d + '</span>' + (hasR ? '<i class="w-1.5 h-1.5 rounded-full bg-emerald-400 absolute bottom-1"></i>' : '') + '</button>';
-      }
-      if (!$('rem-date').value) $('rem-date').value = tIso;
-      $('cal-clear-filter').classList.toggle('hidden', !calSelectedDate);
-
-      var list = st.reminders.filter(function (r) { return !calSelectedDate || r.date === calSelectedDate; }).slice().sort(function (a, b) { return a.date.localeCompare(b.date); });
-      var box = $('rem-list'); box.innerHTML = '';
-      if (!list.length) { box.innerHTML = '<div class="p-6 rounded-2xl glass text-center text-xs text-khrMuted">На выбранные даты событий пока нет.</div>'; return; }
-      list.forEach(function (r) {
-        var df = daysDiff(r.date), sp = getSpace(r.spaceId);
-        var badge = r.done ? '<span class="px-2 py-0.5 rounded bg-white/10 text-khrMuted text-[10px]">Готово</span>'
-          : df === 0 ? '<span class="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 text-[10px] font-semibold">СЕГОДНЯ!</span>'
-          : df > 0 && df <= (r.leadDays || 3) ? '<span class="px-2 py-0.5 rounded bg-amber-500/20 text-amber-200 text-[10px]">Скоро (через ' + df + ' дн.)</span>'
-          : df < 0 ? '<span class="px-2 py-0.5 rounded bg-rose-500/20 text-rose-300 text-[10px]">Прошло</span>'
-          : '<span class="px-2 py-0.5 rounded bg-white/10 text-khrSoft text-[10px]">Через ' + df + ' дн.</span>';
-        var el = document.createElement('div');
-        el.className = 'p-3.5 rounded-2xl glass flex items-center justify-between gap-3';
-        el.innerHTML = '<label class="flex items-start gap-3 cursor-pointer flex-1 min-w-0">' +
-          '<input type="checkbox" class="chk mt-0.5" data-rtog="' + r.id + '" ' + (r.done ? 'checked' : '') + '>' +
-          '<div class="min-w-0"><div class="flex items-center gap-1.5 flex-wrap mb-0.5">' + badge + '<span class="text-[11px] text-khrMuted">' + r.date + (r.time ? ' · ' + r.time : '') + '</span><span class="text-[10px] text-cyan-300">' + sp.icon + ' ' + esc(sp.name) + '</span></div>' +
-          '<div class="text-sm ' + (r.done ? 'line-through text-khrMuted' : 'text-khrInk font-medium') + '">' + esc(r.title) + '</div>' +
-          '<div class="text-[11px] text-khrMuted">Предупредить заранее: за ' + (r.leadDays || 0) + ' дн.</div></div></label>' +
-          '<button type="button" data-rdel="' + r.id + '" class="p-1.5 rounded-lg hover:bg-rose-500/20 text-khrMuted">🗑</button>';
-        box.appendChild(el);
-      });
-    }
-    $('cal-prev').onclick = function () { calMonth--; if (calMonth < 0) { calMonth = 11; calYear--; } renderCalendar(); };
-    $('cal-next').onclick = function () { calMonth++; if (calMonth > 11) { calMonth = 0; calYear++; } renderCalendar(); };
-    $('cal-grid').onclick = function (e) { var b = e.target.closest('[data-cdate]'); if (!b) return; calSelectedDate = calSelectedDate === b.dataset.cdate ? '' : b.dataset.cdate; $('rem-date').value = b.dataset.cdate; renderCalendar(); };
-    $('cal-clear-filter').onclick = function () { calSelectedDate = ''; renderCalendar(); };
-    $('f-rem').onsubmit = function (e) {
-      e.preventDefault();
-      var title = $('rem-title').value.trim(), date = $('rem-date').value; if (!title || !date) return;
-      st.reminders.push({ id:uid('r'), title:title, date:date, time:$('rem-time').value, leadDays:+$('rem-lead').value, category:$('rem-cat').value, spaceId:st.activeSpaceId, done:false });
-      $('rem-title').value = ''; save(); renderCalendar(); renderUpcomingBar(); toast('Напоминание добавлено в календарь');
-    };
-   $('rem-list').onchange = function (e) {
-      var b = e.target.closest('[data-rtog]'); if (!b) return;
-      var r = st.reminders.find(function (x) { return x.id === b.dataset.rtog; });
-      if (!r) return;
-      if (!r.done && daysDiff(r.date) > 0 && !confirm('Дата события (' + r.date + ') ещё не наступила. Отметить как выполненное заранее?')) {
-        b.checked = false;
-        return;
-      }
-      r.done = !r.done;
-      if (!r.done) r.snoozedDay = '';
-      save(); renderCalendar(); renderUpcomingBar();
-    };
-
-    /* === ФАЙЛЫ === */
-    function readFile(f) {
-      var ext = (f.name || '').split('.').pop().toLowerCase();
-      if (ext === 'docx' && window.mammoth) return f.arrayBuffer().then(function (b) { return window.mammoth.extractRawText({arrayBuffer:b}); }).then(function (r) { return (r.value || '').trim() || '[Пустой DOCX]'; });
-      if (ext === 'pdf' && window.pdfjsLib) return f.arrayBuffer().then(function (b) { return window.pdfjsLib.getDocument({data:b}).promise; }).then(function (pdf) {
-        var t = []; for (var p = 1; p <= Math.min(pdf.numPages, 10); p++) t.push(pdf.getPage(p).then(function (pg) { return pg.getTextContent().then(function (tc) { return tc.items.map(function (i) { return i.str; }).join(' '); }); }));
-        return Promise.all(t).then(function (a) { return a.join('\n').trim() || '[PDF без текста]'; });
-      });
-      return new Promise(function (res) { var r = new FileReader(); r.onload = function () { res(String(r.result || '').trim() || '[Пустой файл]'); }; r.onerror = function () { res('[Ошибка]'); }; r.readAsText(f, 'UTF-8'); });
-    }
-    function renderChips() {
-      var ul = $('chat-chips'); ul.innerHTML = ''; ul.hidden = !files.length;
-      files.forEach(function (f) {
-        var li = document.createElement('li');
-        li.className = 'inline-flex items-center gap-2 px-2.5 py-1 rounded-xl bg-white/[0.07] border border-white/15 text-xs text-khrSoft';
-        li.innerHTML = '<span class="max-w-[150px] truncate text-khrInk">' + esc(f.name) + '</span><span class="text-[10px] text-khrMuted">' + fmtB(f.size) + '</span><button type="button" data-rmf="' + f.id + '">×</button>';
-        ul.appendChild(li);
-      });
-    }
-    function addFiles(fl) {
-      if (!fl || !fl.length) return;
-      Promise.all(Array.prototype.slice.call(fl).map(function (f) { return readFile(f).then(function (c) { return {id:uid('f'), name:f.name, size:f.size, content:c.slice(0,10000)}; }); }))
-        .then(function (r) { files = files.concat(r); renderChips(); toast('Прикреплено: ' + r.length); });
-    }
-    $('chat-chips').onclick = function (e) { var b = e.target.closest('[data-rmf]'); if (b) { files = files.filter(function (f) { return f.id !== b.dataset.rmf; }); renderChips(); } };
-
-    /* === ИИ И СИСТЕМНЫЙ ПРОМПТ === */
-    function buildSysPrompt() {
-      var sp = getSpace();
-      return [
-        'Ты — «Хранитель», персональная ИИ-память и умный помощник. Сегодня: ' + todayIso(0) + '. Активное пространство: ' + sp.name + '.',
-        'ПРАВИЛА:',
-        '1) ПОДКВЕСТЫ И ТОЧНОСТЬ: В шагах квеста всегда давай точные цифры/граммовки и разбивай составные пункты (например, продукты/материалы) в массив "substeps" внутри шага.',
-        '2) ТАЙМЕРЫ: Если в шаге есть время готовки/ожидания/тренировки (например, варить 15 мин, мариновать 30 мин), обязательно укажи число в "timerMin" и "warnMin" (5 или 10 минут до конца).',
-        '3) КАЛЕНДАРЬ: Если пользователь просит напомнить про дату, ДР, встречу или дедлайн — верни "action":"reminder" и объект "reminder":{"title":"...","date":"YYYY-MM-DD","time":"10:00","leadDays":3}.',
-        '4) НЕ ПЛОДИ ЛИШНИЕ КВЕСТЫ: При уточнении текущего квеста используй "update_quest" или "update_step". При обычном вопросе — "chat". При создании нового квеста в тексте кратко спроси, в какую категорию (Личное, Учёба, Работа или общую группу) его лучше отправить.',
-        '5) В конце ответа строго внутри <hranitel_data>...</hranitel_data> (без ```json) верни валидный JSON:',
-        '{"action":"quest|update_quest|update_step|reminder|note|chat","targetStepText":"","title":"Коротко до 48 симв.","category":"Личное|Учёба|Работа","summary":"Суть в 1 предложении","tags":["тег1","тег2"],"reminder":{"title":"","date":"YYYY-MM-DD","time":"10:00","leadDays":3},"steps":[{"text":"Шаг с глагола","details":"Инструкция с цифрами","timerMin":0,"warnMin":5,"substeps":["Подпункт 1","Подпункт 2"]}],"questions":["Ответ 1","Ответ 2"]}'
-      ].join('\n');
-    }
-    function memCtx() {
-      var p = [];
-      if (st.quests.length) p.push('КВЕСТЫ:\n' + st.quests.slice(0,3).map(function (q,i) { return (i===0?'[АКТИВНЫЙ] ':'- ') + q.title + ': ' + q.steps.map(function (s,k) { return (k+1)+'. '+s.text; }).join(' | '); }).join('\n'));
-      if (stepCtx) p.push('РАЗБОР ШАГА: «' + stepCtx.stepText + '» из квеста «' + stepCtx.questTitle + '». Верни action:"update_step" и заполни details + substeps + timerMin (НЕ создавай новый квест!).');
-      return p.length ? '\n\nКОНТЕКСТ:\n' + p.join('\n\n') : '';
-    }
-    function askAI(prompt) {
-      var url = (st.settings.proxyUrl || API_DEF).trim().replace(/\/+$/,'') || API_DEF;
-      var hist = st.messages.filter(function (m) { return m.role === 'user' || m.role === 'bot'; }).slice(-8).map(function (m) { return {role:m.role==='bot'?'assistant':'user', content:m.role==='bot'?m.displayText:m.text}; });
-      var body = { messages: [{role:'system', content:buildSysPrompt() + memCtx()}].concat(hist).concat([{role:'user', content:prompt}]) };
-      if (st.settings.model && st.settings.model !== 'auto') body.model = st.settings.model;
-      var hdr = { 'Content-Type':'application/json', 'Accept':'application/json' };
-      if ((st.settings.apiKey || '').trim()) hdr['X-Groq-Key'] = st.settings.apiKey.trim();
-      return fetch(url, {method:'POST', headers:hdr, body:JSON.stringify(body)}).then(function (r) {
-        return r.json().catch(function () { return {}; }).then(function (d) {
-          if (!r.ok) throw new Error(d.error || ('HTTP ' + r.status));
-          var txt = d && d.choices && d.choices[0] && d.choices[0].message ? String(d.choices[0].message.content || '').trim() : '';
-          if (!txt) throw new Error('Пустой ответ ИИ');
-          return txt;
-        });
-      });
-    }
-    function normCat(c, h) {
-      if (chatCat !== 'auto') return chatCat;
-      var s = (String(c || '') + ' ' + String(h || '')).toLowerCase();
-      return /уч[её]б|экзамен|сесси|лекц|конспект|вуз|диплом/.test(s) ? 'Учёба' : /работ|mvp|клиент|бизнес|карьер|проект|стартап/.test(s) ? 'Работа' : 'Личное';
-    }
-    function parseReply(raw, uText, fl) {
-      var cl = raw.replace(/<think>[\s\S]*?<\/think>/gi,'').trim();
-      var m = cl.match(/<hranitel_data>([\s\S]*?)<\/hranitel_data>/i);
-      var disp = cl.replace(/<hranitel_data>[\s\S]*?<\/hranitel_data>/gi,'').replace(/<hranitel_data>[\s\S]*$/gi,'').trim();
-      if (m && m[1]) {
-        try {
-          var p = JSON.parse(m[1].replace(/```json|```/gi,'').trim());
-          if (p && typeof p === 'object') {
-            var steps = normSteps(p.steps || []), acts = ['quest','update_quest','update_step','reminder','note','chat'];
-            var act = acts.indexOf(String(p.action||'').toLowerCase()) !== -1 ? String(p.action).toLowerCase() : (steps.length ? 'quest' : 'chat');
-            return {
-              displayText: disp || String(p.summary || 'Готово!'),
-              meta: {
-                action: act, targetStepText: String(p.targetStepText || '').trim(),
-                title: String(p.title || uText || 'Запись').trim().slice(0,52),
-                category: normCat(p.category, uText),
-                summary: String(p.summary || disp).trim().slice(0,200),
-                tags: Array.isArray(p.tags) && p.tags.length ? p.tags.map(function (t) { return String(t).replace(/^#/,'').trim(); }).filter(Boolean).slice(0,5) : [normCat('', uText)],
-                reminder: p.reminder && p.reminder.date ? p.reminder : null,
-                steps: steps.slice(0,10),
-                questions: Array.isArray(p.questions) ? p.questions.map(String).filter(Boolean).slice(0,3) : []
-              }
-            };
-          }
-        } catch (e) {}
-      }
-      return { displayText: disp || cl, meta: { action:(fl && fl.length)?'note':'chat', targetStepText:'', title:(uText||'Заметка').slice(0,48), category:normCat('',uText), summary:(disp||cl).slice(0,180), tags:[normCat('',uText)], reminder:null, steps:[], questions:['Обнови текущий квест','Сделай подробнее'] } };
-    }
-    function demoReply(uText) {
-      if (stepCtx) return {
-        displayText: 'Дополнил шаг «' + stepCtx.stepText + '» подпунктами прямо внутри этого квеста.',
-        meta: { action:'update_step', targetStepText:stepCtx.stepText, title:stepCtx.questTitle, category:'Личное', summary:'Обновлён шаг', tags:['Квесты'], reminder:null, steps:normSteps([{text:stepCtx.stepText, details:'Подробные ориентиры и подшаги:', timerMin:15, warnMin:5, substeps:['Подготовить всё необходимое (5 мин)','Выполнить основную часть (10 мин)','Проверить итог']}]), questions:['Измени время таймера'] }
-      };
-      if (/напомн|др|дн[её]м рожд|календар/i.test(uText)) {
-        var dt = todayIso(3);
-        return {
-          displayText: 'Добавил напоминание в календарь на ' + dt + '. Хранитель заранее предупредит за 3 дня и напомнит в сам день события!',
-          meta: { action:'reminder', title:uText.slice(0,48), category:'Личное', summary:'Напоминание в календарь', tags:['Календарь'], reminder:{title:uText.slice(0,52), date:dt, time:'10:00', leadDays:3}, steps:[], questions:['Сделай ещё квест по выбору подарка'] }
-        };
-      }
-      if (/курин|бедр|рис|маринад|рецепт|готов|таймер/i.test(uText)) return {
-        displayText: 'Собрал квест с граммовками в подквесте и встроенными таймерами (нажми галочку на шаге — пойдёт отсчёт с предупреждением за 5–10 минут!). Куда сохранить этот квест — в Личное или Семью?',
-        meta: {
-          action:'quest', title:'Куриные бёдра в маринаде с рисом', category:normCat('Личное', uText), summary:'Рецепт на 4 порции с таймерами и подквестом продуктов.', tags:['Кулинария','Таймер'], reminder:null,
-          steps: normSteps([
-            { text:'Подготовить ингредиенты (4 порции)', details:'Отмечайте продукты в подквесте:', timerMin:0, warnMin:5, substeps:['Куриные бёдра — 700 г (4 шт.)','Рис басмати — 250 г','Йогурт 120 г, чеснок 3 зуб., лимон 0,5 шт.','Паприка 1 ч.л., соль 1 ч.л., перец 0,5 ч.л.'] },
-            { text:'Замариновать бёдра (30 мин)', details:'Смешайте маринад, обмажьте курицу и запустите таймер на 30 мин.', timerMin:30, warnMin:10, substeps:[] },
-            { text:'Варить рис под крышкой (15 мин)', details:'Промойте рис, залейте 450 мл кипятка и запустите таймер — за 5 мин придёт напоминание.', timerMin:15, warnMin:5, substeps:[] },
-            { text:'Обжарить бёдра до корочки (14 мин)', details:'По 7 мин с каждой стороны на среднем огне.', timerMin:14, warnMin:5, substeps:[] }
-          ]),
-          questions:['Пересчитай на 2 порции','Отправь в группу Семья']
-        }
-      };
-      return {
-        displayText: 'Разложил задачу на квест с подпунктами. Выберите ниже, в какую категорию или группу его отправить!',
-        meta: {
-          action:'quest', title:(uText||'Новая цель').slice(0,46), category:normCat('',uText), summary:'Пошаговый маршрут.', tags:[normCat('',uText)], reminder:null,
-          steps: normSteps([{text:'Собрать материалы (10 мин)', details:'Выпишите цель и проверьте ресурсы.', timerMin:10, warnMin:5, substeps:['Записать цель в 1 строчку','Собрать ссылки и файлы']},{text:'Выполнить главный блок (25 мин)', details:'Работайте по таймеру без отвлечений.', timerMin:25, warnMin:5, substeps:[]},{text:'Проверить результат', details:'Отметьте выполненные шаги.', timerMin:0, warnMin:5, substeps:[]}]),
-          questions:['Сделай шаги проще','Уточнить сроки']
-        }
-      };
-    }
-
-    /* === ЧАТ === */
-    function updChatCatUI() {
-      document.querySelectorAll('.ccat-btn').forEach(function (b) {
-        var a = b.dataset.ccat === chatCat;
-        b.className = 'ccat-btn px-2 py-0.5 rounded-lg border transition ' + (a ? 'bg-indigo-500/25 border-indigo-400/50 text-indigo-100 font-medium' : 'bg-white/[0.03] border-white/10 text-khrMuted hover:text-khrSoft');
-      });
-    }
-    document.querySelectorAll('.ccat-btn').forEach(function (b) { b.onclick = function () { chatCat = b.dataset.ccat; updChatCatUI(); }; });
-
-    function renderChat() {
-      var th = $('chat-thread'), active = st.messages.length > 0;
-      $('chat-title').className = 'm-0 font-semibold text-center text-khrInk tracking-tight transition-all duration-300 ' + (active ? 'text-2xl sm:text-3xl' : 'text-4xl sm:text-5xl');
-      $('chat-rule').className = 'block h-[1px] bg-white/25 transition-all ' + (active ? 'w-9' : 'w-14');
-      $('chat-sub').classList.toggle('hidden', active);
-      $('chat-prompts').classList.toggle('hidden', active);
-      th.hidden = !active; $('chat-footer').hidden = !active;
-      th.innerHTML = '';
-      if (!active) return;
-
-      st.messages.forEach(function (m, idx) {
-        var last = idx === st.messages.length - 1, d = document.createElement('div');
-        if (m.role === 'user') {
-          d.className = 'self-end max-w-[88%] px-4 py-3 rounded-[16px_16px_5px_16px] bg-white/[0.08] border border-white/15 text-sm whitespace-pre-wrap break-words rise';
-          d.innerHTML = ((m.files && m.files.length) ? '<div class="flex flex-wrap gap-1 mb-1">' + m.files.map(function (fn) { return '<span class="px-2 py-0.5 rounded bg-indigo-500/20 text-[11px] text-indigo-200">📎 ' + esc(fn) + '</span>'; }).join('') + '</div>' : '') + esc(m.text);
-        } else if (m.role === 'error') {
-          d.className = 'self-center w-full p-3.5 rounded-2xl bg-rose-500/[0.07] border border-dashed border-rose-400/40 text-xs text-khrErr flex flex-col sm:flex-row items-center justify-between gap-2';
-          d.innerHTML = '<div>' + esc(m.text) + '</div><button type="button" data-demo="1" class="shrink-0 px-3 py-1.5 rounded-xl bg-indigo-500 text-white text-xs font-semibold">Демо-режим</button>';
-        } else {
-          d.className = 'self-start w-full max-w-[96%] p-4 rounded-[16px_16px_16px_5px] bg-white/[0.045] border border-white/10 text-sm leading-relaxed flex flex-col gap-3 rise';
-          var body = esc(m.displayText).replace(/\*\*(.+?)\*\*/g, '<strong class="text-white font-semibold">$1</strong>');
-          var actH = '';
-          if (m.action === 'quest' && m.questId) {
-            var qObj = st.quests.find(function (x) { return x.id === m.questId; });
-            var curC = qObj ? qObj.category : 'Личное', curS = qObj ? qObj.spaceId : st.activeSpaceId;
-            actH = '<div class="flex flex-col gap-2 pt-2.5 border-t border-white/10">' +
-              '<div class="flex flex-wrap items-center gap-2"><button type="button" data-nav="quests" class="px-3 py-1.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/30 text-xs text-emerald-200">🎯 Квест: «' + esc(m.questTitle) + '» → Открыть</button></div>' +
-              '<div class="p-2.5 rounded-xl bg-black/25 border border-white/[0.07] flex flex-col gap-1.5">' +
-                '<div class="text-[11px] text-khrMuted">Куда отправить этот квест? (нажмите, чтобы перенести):</div>' +
-                '<div class="flex flex-wrap gap-1.5">' +
-                  ['Личное','Учёба','Работа'].map(function (c) { return '<button type="button" data-mvcat="' + m.questId + '|' + c + '" class="px-2 py-1 rounded-lg text-[11px] border ' + (curC===c?'bg-indigo-500/30 border-indigo-400 text-white':'bg-white/[0.04] border-white/10 text-khrSoft') + '">' + c + '</button>'; }).join('') +
-                  '<span class="text-white/20 mx-0.5">|</span>' +
-                  st.spaces.map(function (sp) { return '<button type="button" data-mvsp="' + m.questId + '|' + sp.id + '" class="px-2 py-1 rounded-lg text-[11px] border ' + (curS===sp.id?'bg-cyan-500/30 border-cyan-400 text-cyan-100':'bg-white/[0.04] border-white/10 text-khrSoft') + '">' + sp.icon + ' ' + esc(sp.name) + '</button>'; }).join('') +
-                '</div>' +
-              '</div></div>';
-          } else if (m.action === 'reminder') {
-            actH = '<div class="pt-2 border-t border-white/10"><button type="button" data-nav="calendar" class="px-3 py-1.5 rounded-xl bg-cyan-500/15 border border-cyan-400/35 text-xs text-cyan-200">📅 Добавлено в Календарь → Открыть</button></div>';
-          } else if (m.action === 'update_quest' || m.action === 'update_step') {
-            actH = '<div class="pt-2 border-t border-white/10"><button type="button" data-nav="quests" class="px-3 py-1.5 rounded-xl bg-emerald-500/15 border border-emerald-400/30 text-xs text-emerald-200">🔄 Квест обновлён: «' + esc(m.questTitle) + '» → Открыть</button></div>';
-          } else if (m.action === 'note') {
-            actH = '<div class="pt-2 border-t border-white/10"><button type="button" data-nav="knowledge" class="px-3 py-1.5 rounded-xl bg-indigo-500/15 border border-indigo-400/30 text-xs text-indigo-200">🧠 Сохранено в Базу знаний → Открыть</button></div>';
-          }
-          var repH = '';
-          if (last) {
-            var ch = (m.questions || []).map(function (q) { return '<button type="button" data-qr="' + esc(q) + '" class="px-3 py-1.5 rounded-xl bg-white/[0.05] hover:bg-indigo-500/20 border border-white/10 text-xs text-khrSoft hover:text-white text-left">💬 ' + esc(q) + '</button>'; }).join('');
-            repH = '<div class="flex flex-col gap-2 pt-2 border-t border-white/[0.07]">' + (ch ? '<div class="flex flex-wrap gap-1.5">' + ch + '</div>' : '') +
-              '<form data-inrep="1" class="flex gap-2"><input type="text" placeholder="Ответить на вопросы ИИ вручную…" class="flex-1 px-3 py-1.5 rounded-xl bg-[#131416] border border-white/15 outline-none text-xs sm:text-sm"><button type="submit" class="px-3 py-1.5 rounded-xl bg-indigo-500/25 border border-indigo-400/35 text-xs text-indigo-100">Ответить</button></form></div>';
-          }
-          d.innerHTML = '<div class="whitespace-pre-wrap break-words">' + body + '</div>' + actH + repH;
-        }
-        th.appendChild(d);
-      });
-      th.scrollTop = th.scrollHeight;
-    }
-
-    $('chat-thread').onclick = function (e) {
-      var mc = e.target.closest('[data-mvcat]');
-      if (mc) { var p = mc.dataset.mvcat.split('|'), q = st.quests.find(function (x) { return x.id===p[0]; }); if (q) { q.category = p[1]; save(); renderChat(); renderTopGoals(); toast('Категория: ' + p[1]); } return; }
-      var ms = e.target.closest('[data-mvsp]');
-      if (ms) { var p2 = ms.dataset.mvsp.split('|'), q2 = st.quests.find(function (x) { return x.id===p2[0]; }); if (q2) { q2.spaceId = p2[1]; save(); renderChat(); renderTopGoals(); toast('Отправлено в: ' + getSpace(p2[1]).name); } return; }
-      var nb = e.target.closest('[data-nav]'); if (nb) return go(nb.dataset.nav);
-      var qb = e.target.closest('[data-qr]'); if (qb && !busy) return send(qb.dataset.qr);
-      if (e.target.closest('[data-demo]')) { st.settings.mode = 'demo'; save(); updStatus(); toast('Демо-режим включён'); }
-    };
-    $('chat-thread').onsubmit = function (e) { var f = e.target.closest('[data-inrep]'); if (!f) return; e.preventDefault(); var v = f.querySelector('input').value.trim(); if (v && !busy) send(v); };
-
-    function send(forced) {
-      if (busy) return;
-      var inp = $('chat-input'), txt = (typeof forced === 'string' ? forced : inp.value).trim();
-      if (!txt && !files.length) return;
-      var curF = files.slice(), disp = txt || ('Файлы (' + curF.length + ' шт.)');
-      st.messages.push({id:uid('m'), role:'user', text:disp, files:curF.map(function (f) { return f.name; })});
-      if (typeof forced !== 'string') { inp.value = ''; inp.style.height = 'auto'; }
-      files = []; renderChips(); save(); renderChat();
-
-      busy = true; $('chat-composer').classList.add('busy');
-      var typ = document.createElement('div');
-      typ.className = 'self-start inline-flex gap-1.5 px-4 py-3 rounded-2xl bg-white/[0.045] border border-white/10 typing';
-      typ.innerHTML = '<i></i><i></i><i></i>';
-      $('chat-thread').appendChild(typ); $('chat-thread').scrollTop = $('chat-thread').scrollHeight;
-
-      var prompt = disp + (curF.length ? '\n\nФайлы:\n' + curF.map(function (f) { return '=== ' + f.name + ' ===\n' + f.content; }).join('\n\n') : '');
-      var snap = stepCtx;
-      var req = st.settings.mode === 'groq'
-        ? askAI(prompt).then(function (r) { return parseReply(r, disp, curF); })
-        : new Promise(function (res) { setTimeout(function () { res(demoReply(disp)); }, 320); });
-
-      req.then(function (res) {
-        if (typ.parentNode) typ.remove();
-        var m = res.meta, act = m.action || 'chat', qTitle = m.title, createdQId = '';
-        var arch = disp + (curF.length ? '\n\nФайлы:\n' + curF.map(function (f) { return '• ' + f.name + ':\n' + f.content; }).join('\n\n') : '');
-
-        if (snap && (act === 'update_step' || m.steps.length)) {
-          var tq = st.quests.find(function (q) { return q.id === snap.questId; }), ts = tq && tq.steps.find(function (s) { return s.id === snap.stepId; });
-          if (ts && m.steps[0]) {
-            if (m.steps[0].details) ts.details = m.steps[0].details;
-            if (m.steps[0].timerMin) { ts.timerMin = m.steps[0].timerMin; ts.warnMin = m.steps[0].warnMin || 5; }
-            if (m.steps[0].substeps.length) ts.substeps = m.steps[0].substeps;
-            else if (m.steps.length > 1) ts.substeps = m.steps.map(function (x) { return {id:uid('sb'), text:x.text, done:false, doneBy:''}; });
-            openSteps[ts.id] = true; act = 'update_step'; qTitle = tq.title; toast('Шаг дополнен внутри квеста');
-          }
-        } else if (act === 'reminder' && m.reminder && m.reminder.date) {
-          st.reminders.push({ id:uid('r'), title:m.reminder.title || m.title, date:m.reminder.date, time:m.reminder.time || '10:00', leadDays:Number(m.reminder.leadDays) || 3, category:m.category, spaceId:st.activeSpaceId, done:false });
-          renderUpcomingBar(); toast('Добавлено в Календарь: ' + m.reminder.date);
-        } else if (act === 'quest' && m.steps.length) {
-          createdQId = uid('q'); var nn = uid('n');
-          st.quests.unshift({id:createdQId, title:m.title, category:m.category, spaceId:st.activeSpaceId, createdAt:'Только что', steps:m.steps});
-          st.knowledge.unshift({id:nn, title:m.title, category:m.category, date:'Только что', tags:m.tags, files:curF.map(function (f) { return f.name; }), summary:m.summary, content:arch});
-          st.links.push({id:uid('l'), sourceId:nn, targetId:createdQId, label:'квест'});
-          toast('Квест создан (' + m.steps.length + ' шагов)');
-        } else if (act === 'update_quest' && m.steps.length && st.quests.length) {
-          st.quests[0].title = m.title || st.quests[0].title; st.quests[0].steps = m.steps; st.quests[0].createdAt = 'Обновлён'; qTitle = st.quests[0].title;
-          toast('Квест обновлён');
-        } else if (act === 'note' || curF.length) {
-          act = 'note';
-          st.knowledge.unshift({id:uid('n'), title:m.title, category:m.category, date:'Только что', tags:m.tags, files:curF.map(function (f) { return f.name; }), summary:m.summary, content:arch});
-          toast('Сохранено в Базу знаний');
-        } else act = 'chat';
-
-        stepCtx = null;
-        st.messages.push({id:uid('m'), role:'bot', action:act, displayText:res.displayText, questTitle:qTitle, questId:createdQId, questions:m.questions || []});
-        st.history.unshift({id:uid('h'), time:nowStr(), query:disp, reply:res.displayText, action:act, questTitle:qTitle});
-        busy = false; $('chat-composer').classList.remove('busy'); save(); renderChat(); renderTopGoals();
-      }).catch(function (err) {
-        if (typ.parentNode) typ.remove();
-        stepCtx = null;
-        st.messages.push({id:uid('m'), role:'error', text:'Ошибка Groq (' + (err.message || 'нет ответа') + '). Можно переключиться на Демо-режим:'});
-        busy = false; $('chat-composer').classList.remove('busy'); save(); renderChat();
-      });
-    }
-
-    /* === КВЕСТЫ (С ТАЙМЕРАМИ, ПОДКВЕСТАМИ И УЧАСТНИКАМИ) === */
-    function renderQuests() {
-      renderTopGoals();
-      var scoped = showAllSpaces ? st.quests : st.quests.filter(function (q) { return (q.spaceId || 'personal') === st.activeSpaceId; });
-      var tot = 0, dn = 0, aq = 0, dq = 0;
-      scoped.forEach(function (q) { var qd = 0; q.steps.forEach(function (s) { tot++; if (s.done) { dn++; qd++; } }); if (q.steps.length && qd === q.steps.length) dq++; else aq++; });
-      var pct = tot ? Math.round(dn / tot * 100) : 0;
-      $('st-qratio').textContent = aq + ' / ' + dq; $('st-steps').textContent = dn + ' / ' + tot;
-      $('st-bar').style.width = pct + '%'; $('st-pct').textContent = pct + '%';
-      document.querySelectorAll('.qf-btn').forEach(function (b) { var a = b.dataset.qf === qFilt; b.className = 'qf-btn px-2.5 py-1 rounded-lg text-xs ' + (a ? 'bg-white/[0.12] text-khrInk font-medium' : 'text-khrMuted'); });
-
-      var list = scoped.filter(function (q) { var done = q.steps.length > 0 && q.steps.every(function (s) { return s.done; }); return qFilt === 'active' ? !done : qFilt === 'completed' ? done : true; });
-      var box = $('quests-list'); box.innerHTML = '';
-      if (!list.length) { box.innerHTML = '<div class="p-8 rounded-2xl glass text-center text-sm text-khrMuted">В этом пространстве квестов пока нет. Создайте новый или включите «Все группы».</div>'; return; }
-
-      list.forEach(function (q) {
-        var sp = getSpace(q.spaceId), qd = q.steps.filter(function (s) { return s.done; }).length, qt = q.steps.length, qp = qt ? Math.round(qd/qt*100) : 0;
-        var posO = '<option value="end">В конец</option><option value="start">В начало</option>' + q.steps.map(function (s,i) { return '<option value="'+(i+1)+'">После №'+(i+1)+'</option>'; }).join('');
-        var sh = q.steps.map(function (s, idx) {
-          var isO = !!openSteps[s.id], isE = editStep === s.id, subs = s.substeps || [], sd = subs.filter(function (x) { return x.done; }).length, tm = activeTimers[s.id];
-          if (isE) {
-            return '<form data-save-st="' + q.id + '|' + s.id + '" class="p-3.5 rounded-xl bg-[#181A20] border border-indigo-400/50 flex flex-col gap-2">' +
-              '<div class="text-xs font-semibold text-indigo-300">Шаг №' + (idx+1) + '</div>' +
-              '<input name="text" required value="' + esc(s.text) + '" class="px-3 py-2 rounded-lg bg-[#131416] border border-white/15 text-sm outline-none">' +
-              '<textarea name="details" rows="2" placeholder="Подробности…" class="px-3 py-2 rounded-lg bg-[#131416] border border-white/15 text-xs text-khrSoft outline-none scr">' + esc(s.details) + '</textarea>' +
-              '<div class="grid grid-cols-2 gap-2"><label class="text-[11px] text-khrMuted">⏱ Таймер (мин, 0 = нет)<input name="tmin" type="number" min="0" max="360" value="' + (s.timerMin||0) + '" class="mt-1 w-full px-2.5 py-1.5 rounded-lg bg-[#131416] border border-white/15 text-xs text-khrInk"></label>' +
-              '<label class="text-[11px] text-khrMuted">⚠️ Предупредить за (мин)<input name="wmin" type="number" min="1" max="30" value="' + (s.warnMin||5) + '" class="mt-1 w-full px-2.5 py-1.5 rounded-lg bg-[#131416] border border-white/15 text-xs text-khrInk"></label></div>' +
-              '<textarea name="subs" rows="3" placeholder="Подквест (каждый пункт с новой строки)" class="px-3 py-2 rounded-lg bg-[#131416] border border-white/15 text-xs text-khrSoft outline-none scr">' + esc(subs.map(function (x) { return x.text; }).join('\n')) + '</textarea>' +
-              '<div class="flex justify-between pt-1"><button type="button" data-del-st="' + q.id + '|' + s.id + '" class="px-2.5 py-1 rounded-lg bg-rose-500/15 text-xs text-rose-300">Удалить</button><div class="flex gap-2"><button type="button" data-cancel-ed="1" class="px-3 py-1 text-xs text-khrSoft">Отмена</button><button type="submit" class="px-3.5 py-1 rounded-lg bg-indigo-500 text-xs font-semibold text-white">Сохранить</button></div></div></form>';
-          }
-          var tmBtn = s.timerMin ? (tm
-            ? '<span class="px-2 py-0.5 rounded-lg bg-amber-500/20 border border-amber-400/40 text-amber-200 text-[11px] font-mono">⏱ <span data-live-clk="' + s.id + '">' + fmtClock(tm.leftSec) + '</span></span>'
-            : '<button type="button" data-run-tm="' + q.id + '|' + s.id + '" class="px-2 py-0.5 rounded-lg bg-indigo-500/20 hover:bg-indigo-500/35 border border-indigo-400/35 text-indigo-200 text-[11px]">⏱ ' + s.timerMin + 'м</button>') : '';
-          var whoDone = s.done && s.doneBy && sp.type === 'group' ? '<span class="text-[10px] text-emerald-300">✓ ' + esc(s.doneBy) + (s.doneAt ? ' · ' + s.doneAt : '') + '</span>' : '';
-          var sbH = subs.length ? '<div class="flex flex-col gap-1.5"><div class="text-[11px] uppercase text-emerald-300/90 font-medium">Подквест (' + sd + '/' + subs.length + '):</div>' +
-            subs.map(function (sb) {
-              var sbWho = sb.done && sb.doneBy && sp.type === 'group' ? '<span class="text-[10px] text-cyan-300 shrink-0">✓ ' + esc(sb.doneBy) + '</span>' : '';
-              return '<div class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-white/[0.03] border border-white/[0.06]"><label class="flex items-center gap-2 cursor-pointer flex-1 min-w-0"><input type="checkbox" class="chk sm" data-sub="' + q.id + '|' + s.id + '|' + sb.id + '" ' + (sb.done?'checked':'') + '><span class="text-xs sm:text-sm ' + (sb.done?'line-through text-khrMuted':'text-khrInk') + '">' + esc(sb.text) + '</span></label>' + sbWho + '<button type="button" data-dsub="' + q.id + '|' + s.id + '|' + sb.id + '" class="text-khrMuted hover:text-rose-300 px-1 text-xs">×</button></div>';
-            }).join('') + '</div>' : '';
-
-          return '<div class="rounded-xl bg-white/[0.025] border ' + (tm?'border-amber-400/45':isO?'border-indigo-400/35 bg-white/[0.045]':'border-white/[0.06]') + ' overflow-hidden">' +
-            '<div class="flex items-start gap-2.5 p-3">' +
-              '<input type="checkbox" class="chk mt-0.5 shrink-0" data-st="' + q.id + '|' + s.id + '" ' + (s.done?'checked':'') + ' title="' + (s.timerMin && !s.done && !tm ? 'Нажмите, чтобы запустить таймер ' + s.timerMin + ' мин' : 'Отметить выполненным') + '">' +
-              '<button type="button" data-tog="' + s.id + '" class="flex-1 min-w-0 text-left flex flex-wrap items-center gap-1.5">' +
-                '<span class="text-sm ' + (s.done?'line-through text-khrMuted':'text-khrInk') + '">' + esc(s.text) + '</span>' +
-                (subs.length ? '<span class="px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-300 text-[10px]">' + sd + '/' + subs.length + '</span>' : '') +
-                whoDone +
-              '</button>' +
-              '<div class="flex items-center gap-1 shrink-0">' + tmBtn +
-                '<button type="button" data-mv="' + q.id + '|' + idx + '|-1" ' + (idx===0?'disabled':'') + ' class="w-6 h-6 rounded bg-white/[0.05] disabled:opacity-25 text-[10px]">▲</button>' +
-                '<button type="button" data-mv="' + q.id + '|' + idx + '|1" ' + (idx===qt-1?'disabled':'') + ' class="w-6 h-6 rounded bg-white/[0.05] disabled:opacity-25 text-[10px]">▼</button>' +
-                '<button type="button" data-ed="' + s.id + '" class="px-1.5 py-1 rounded bg-white/[0.05] hover:bg-indigo-500/25 text-[11px] text-khrSoft">✎</button>' +
-                '<button type="button" data-tog="' + s.id + '" class="px-2 py-1 rounded text-[11px] ' + (isO?'text-indigo-300 bg-indigo-500/15':'text-khrMuted') + '">' + (isO?'▲':'⌄') + '</button>' +
-              '</div></div>' +
-            (isO ? '<div class="px-3.5 pb-3.5 pl-10 border-t border-white/[0.06] pt-2.5 flex flex-col gap-2.5 bg-black/25">' +
-              '<p class="text-xs sm:text-sm text-khrSoft m-0">' + esc(s.details || 'Подробностей пока нет — нажмите ✎ или дополните через ИИ.') + '</p>' + sbH +
-              '<form data-addsub="' + q.id + '|' + s.id + '" class="flex gap-2"><input type="text" placeholder="+ Добавить подпункт…" class="flex-1 px-2.5 py-1.5 rounded-lg bg-[#131416] border border-white/10 text-xs outline-none"><button type="submit" class="px-2.5 py-1.5 rounded-lg bg-white/[0.08] text-xs">+ Пункт</button></form>' +
-              '<div><button type="button" data-askst="' + q.id + '|' + s.id + '" class="px-3 py-1.5 rounded-lg bg-indigo-500/15 border border-indigo-400/30 text-xs text-indigo-200">💬 Дополнить шаг через ИИ</button></div></div>' : '') +
-          '</div>';
-        }).join('');
-
-        var el = document.createElement('article');
-        el.className = 'p-5 rounded-2xl glass flex flex-col gap-3.5 rise';
-        el.innerHTML =
-          '<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">' +
-            '<div><div class="flex items-center gap-2 flex-wrap mb-1">' +
-              '<span class="px-2 py-0.5 rounded text-[11px] border ' + catCls(q.category) + '">' + esc(q.category) + '</span>' +
-              '<span class="px-2 py-0.5 rounded text-[11px] bg-cyan-500/10 border border-cyan-400/25 text-cyan-200">' + sp.icon + ' ' + esc(sp.name) + '</span>' +
-              '<span class="text-xs text-khrMuted">' + esc(q.createdAt) + '</span>' +
-            '</div><h3 class="text-base sm:text-lg font-semibold">' + esc(q.title) + '</h3></div>' +
-            '<div class="flex items-center gap-3"><div class="text-right"><div class="text-xs">' + qd + '/' + qt + ' (' + qp + '%)</div><div class="w-24 h-1.5 rounded-full bg-white/10 overflow-hidden mt-1"><div class="h-full bg-emerald-400" style="width:' + qp + '%"></div></div></div><button type="button" data-delq="' + q.id + '" class="p-1.5 rounded-lg hover:bg-rose-500/15 text-khrMuted">🗑</button></div>' +
-          '</div><div class="flex flex-col gap-2">' + sh + '</div>' +
-          '<form data-addst="' + q.id + '" class="flex flex-col sm:flex-row gap-2"><input name="text" type="text" placeholder="Добавить шаг (можно с «(10 мин)» для таймера)…" class="flex-1 px-3 py-2 rounded-xl bg-[#131416] border border-white/10 text-xs outline-none"><select name="pos" class="px-2.5 py-2 rounded-xl bg-[#131416] border border-white/10 text-xs text-khrSoft outline-none">' + posO + '</select><button type="submit" class="px-3.5 py-2 rounded-xl bg-white/[0.08] text-xs font-medium">+ Шаг</button></form>';
-        box.appendChild(el);
-      });
-    }
-
-    $('chk-all-spaces').onchange = function () { showAllSpaces = this.checked; renderQuests(); };
-    document.querySelectorAll('.qf-btn').forEach(function (b) { b.onclick = function () { qFilt = b.dataset.qf; renderQuests(); }; });
-    $('quests-list').onchange = function (e) {
-      var sb = e.target.closest('[data-sub]');
-      if (sb) {
-        var p = sb.dataset.sub.split('|'), q = st.quests.find(function (x) { return x.id===p[0]; }), s = q && q.steps.find(function (x) { return x.id===p[1]; }), b = s && s.substeps.find(function (x) { return x.id===p[2]; });
-        if (b) { b.done = !b.done; b.doneBy = b.done ? st.activeMember : ''; if (s.substeps.length && s.substeps.every(function (x) { return x.done; })) { s.done = true; s.doneBy = st.activeMember; s.doneAt = nowTime(); } save(); renderQuests(); }
-        return;
-      }
-      var cb = e.target.closest('[data-st]');
-      if (cb) {
-        var p2 = cb.dataset.st.split('|'), q2 = st.quests.find(function (x) { return x.id===p2[0]; }), s2 = q2 && q2.steps.find(function (x) { return x.id===p2[1]; });
-        if (!s2) return;
-        // Если у шага есть таймер и он ещё не запущен — первый клик по галочке запускает отсчёт!
-        if (s2.timerMin > 0 && !s2.done && !activeTimers[s2.id]) {
-          cb.checked = false;
-          startStepTimer(q2.id, s2.id);
-          return;
-        }
-        s2.done = !s2.done; s2.doneBy = s2.done ? st.activeMember : ''; s2.doneAt = s2.done ? nowTime() : '';
-        if (s2.done && activeTimers[s2.id]) { delete activeTimers[s2.id]; renderTimersBar(); }
-        save(); renderQuests();
-      }
-    };
-    $('quests-list').onclick = function (e) {
-      var rt = e.target.closest('[data-run-tm]'); if (rt) { var p0 = rt.dataset.runTm.split('|'); startStepTimer(p0[0], p0[1]); return; }
-      var mv = e.target.closest('[data-mv]'); if (mv) { var p = mv.dataset.mv.split('|'), q = st.quests.find(function (x) { return x.id===p[0]; }), i = +p[1], ni = i + (+p[2]); if (q && ni>=0 && ni<q.steps.length) { var t = q.steps[i]; q.steps[i] = q.steps[ni]; q.steps[ni] = t; save(); renderQuests(); } return; }
-      var ed = e.target.closest('[data-ed]'); if (ed) { editStep = ed.dataset.ed; openSteps[editStep] = true; renderQuests(); return; }
-      if (e.target.closest('[data-cancel-ed]')) { editStep = null; renderQuests(); return; }
-      var ds = e.target.closest('[data-del-st]'); if (ds) { var p1 = ds.dataset.delSt.split('|'), q1 = st.quests.find(function (x) { return x.id===p1[0]; }); if (q1) { q1.steps = q1.steps.filter(function (s) { return s.id!==p1[1]; }); editStep = null; save(); renderQuests(); } return; }
-      var dsb = e.target.closest('[data-dsub]'); if (dsb) { var p2 = dsb.dataset.dsub.split('|'), q2 = st.quests.find(function (x) { return x.id===p2[0]; }), s2 = q2 && q2.steps.find(function (x) { return x.id===p2[1]; }); if (s2) { s2.substeps = s2.substeps.filter(function (x) { return x.id!==p2[2]; }); save(); renderQuests(); } return; }
-      var tg = e.target.closest('[data-tog]'); if (tg) { openSteps[tg.dataset.tog] = !openSteps[tg.dataset.tog]; renderQuests(); return; }
-      var ak = e.target.closest('[data-askst]'); if (ak) { var p3 = ak.dataset.askst.split('|'), q3 = st.quests.find(function (x) { return x.id===p3[0]; }), s3 = q3 && q3.steps.find(function (x) { return x.id===p3[1]; }); if (q3 && s3) { stepCtx = {questId:q3.id, stepId:s3.id, stepText:s3.text, questTitle:q3.title}; go('chat'); send('Распиши подробно шаг «' + s3.text + '» из квеста «' + q3.title + '» с подпунктами и таймером (если нужен).'); } return; }
-      var dq = e.target.closest('[data-delq]'); if (dq) { var qid = dq.dataset.delq; st.quests = st.quests.filter(function (q) { return q.id!==qid; }); st.links = st.links.filter(function (l) { return l.sourceId!==qid && l.targetId!==qid; }); save(); renderQuests(); toast('Квест удалён'); }
-    };
-    $('quests-list').onsubmit = function (e) {
-      var sf = e.target.closest('[data-save-st]');
-      if (sf) {
-        e.preventDefault(); var p = sf.dataset.saveSt.split('|'), q = st.quests.find(function (x) { return x.id===p[0]; }), s = q && q.steps.find(function (x) { return x.id===p[1]; });
-        if (s) {
-          s.text = sf.elements.text.value.trim() || s.text; s.details = sf.elements.details.value.trim();
-          s.timerMin = Math.max(0, +sf.elements.tmin.value || 0); s.warnMin = Math.max(1, +sf.elements.wmin.value || 5);
-          var dm = {}; (s.substeps||[]).forEach(function (x) { dm[x.text] = {done:x.done, doneBy:x.doneBy}; });
-          s.substeps = sf.elements.subs.value.split('\n').map(function (l) { return l.trim(); }).filter(Boolean).map(function (l) { return {id:uid('sb'), text:l, done:!!(dm[l]&&dm[l].done), doneBy:(dm[l]&&dm[l].doneBy)||''}; });
-          editStep = null; save(); renderQuests(); toast('Шаг сохранён');
-        }
-        return;
-      }
-      var asb = e.target.closest('[data-addsub]'); if (asb) { e.preventDefault(); var v = asb.querySelector('input').value.trim(); if (!v) return; var p2 = asb.dataset.addsub.split('|'), q2 = st.quests.find(function (x) { return x.id===p2[0]; }), s2 = q2 && q2.steps.find(function (x) { return x.id===p2[1]; }); if (s2) { s2.substeps = s2.substeps || []; s2.substeps.push({id:uid('sb'), text:v, done:false, doneBy:''}); save(); renderQuests(); } return; }
-      var ast = e.target.closest('[data-addst]');
-      if (ast) {
-        e.preventDefault(); var tv = ast.elements.text.value.trim(), pv = ast.elements.pos.value; if (!tv) return;
-        var q3 = st.quests.find(function (x) { return x.id===ast.dataset.addst; }), tm = parseMin(tv);
-        if (q3) { var ns = {id:uid('st'), text:tv, details:'', done:false, doneBy:'', doneAt:'', timerMin:tm, warnMin:tm>=25?10:5, substeps:[]}; if (pv==='start') q3.steps.unshift(ns); else if (pv==='end') q3.steps.push(ns); else q3.steps.splice(+pv, 0, ns); save(); renderQuests(); toast('Шаг добавлен'); }
-      }
-    };
-
-    /* === БАЗА ЗНАНИЙ === */
-    function entName(id) { var n = st.knowledge.find(function (x) { return x.id===id; }); if (n) return '🧠 '+n.title; var q = st.quests.find(function (x) { return x.id===id; }); return q ? '🎯 '+q.title : ''; }
-    function linksOf(id) { return st.links.filter(function (l) { return l.sourceId===id || l.targetId===id; }); }
-    function renderKB() {
-      var q = ($('kb-search').value || '').trim().toLowerCase(), tags = ['Все'];
-      st.knowledge.forEach(function (n) { (n.tags||[]).forEach(function (t) { if (tags.indexOf(t)===-1) tags.push(t); }); });
-      if (tags.indexOf(kbTag) === -1) kbTag = 'Все';
-      $('kb-tags').innerHTML = tags.map(function (t) { return '<button type="button" data-kbt="' + esc(t) + '" class="px-2.5 py-1 rounded-lg text-xs ' + (t===kbTag?'bg-indigo-500 text-white':'bg-white/[0.05] text-khrSoft') + '">' + esc(t) + '</button>'; }).join('');
-      var arr = st.knowledge.filter(function (n) { return (kbTag==='Все' || (n.tags||[]).indexOf(kbTag)!==-1) && (!q || (n.title+' '+n.summary+' '+n.content).toLowerCase().indexOf(q)!==-1); });
-      var box = $('kb-list'); box.innerHTML = '';
-      if (!arr.length) { box.innerHTML = '<div class="md:col-span-2 p-8 rounded-2xl glass text-center text-sm text-khrMuted">Заметок пока нет.</div>'; return; }
-      arr.forEach(function (n) {
-        var lh = linksOf(n.id).map(function (l) { var nm = entName(l.sourceId===n.id?l.targetId:l.sourceId); return nm ? '<span class="px-2 py-0.5 rounded bg-cyan-500/15 text-cyan-200 text-[11px]">🔗 ' + esc(nm.slice(0,24)) + '</span>' : ''; }).join('');
-        var el = document.createElement('article'); el.className = 'p-4 rounded-2xl glass glass-h flex flex-col justify-between gap-3 rise';
-        el.innerHTML = '<div><div class="flex justify-between text-xs text-khrMuted mb-1.5"><span class="px-2 py-0.5 rounded border text-[11px] ' + catCls(n.category) + '">' + esc(n.category||'Личное') + '</span><span>' + esc(n.date) + '</span></div><h3 class="text-base font-semibold">' + esc(n.title) + '</h3><p class="text-xs text-khrSoft mt-1">' + esc(n.summary) + '</p>' + (lh?'<div class="flex flex-wrap gap-1 mt-2">'+lh+'</div>':'') + '</div>' +
-          '<div class="flex items-center justify-between gap-2 flex-wrap pt-2 border-t border-white/10"><div class="flex flex-wrap gap-1">' + (n.tags||[]).map(function (t) { return '<span class="px-1.5 py-0.5 rounded text-[11px] bg-white/[0.05] text-khrMuted">#' + esc(t) + '</span>'; }).join('') + '</div><div class="flex gap-1.5"><button type="button" data-opn="' + n.id + '" class="px-2.5 py-1 rounded-lg bg-white/[0.07] text-xs">Открыть</button><button type="button" data-edn="' + n.id + '" class="px-2.5 py-1 rounded-lg bg-indigo-500/15 text-xs text-indigo-200">✎ Связать</button><button type="button" data-deln="' + n.id + '" class="px-2 py-1 rounded-lg text-xs text-khrMuted">🗑</button></div></div>';
-        box.appendChild(el);
-      });
-    }
-    function openNoteEd(id) {
-      var n = id ? st.knowledge.find(function (x) { return x.id===id; }) : null;
-      $('ne-head').textContent = n ? 'Редактировать заметку и связи' : 'Новая заметка';
-      $('ne-id').value = n ? n.id : ''; $('ne-title').value = n ? n.title : ''; $('ne-cat').value = n ? (n.category||'Личное') : 'Личное';
-      $('ne-tags').value = n ? (n.tags||[]).join(', ') : ''; $('ne-sum').value = n ? n.summary : ''; $('ne-body').value = n ? n.content : '';
-      var ex = {}; if (n) linksOf(n.id).forEach(function (l) { ex[l.sourceId===n.id?l.targetId:l.sourceId] = true; });
-      var tgts = st.quests.map(function (q) { return {id:q.id, lbl:'🎯 '+q.title}; }).concat(st.knowledge.filter(function (x) { return !n || x.id!==n.id; }).map(function (x) { return {id:x.id, lbl:'🧠 '+x.title}; }));
-      $('ne-links').innerHTML = tgts.length ? tgts.map(function (t) { return '<label class="flex items-center gap-2 text-xs text-khrSoft cursor-pointer"><input type="checkbox" value="' + t.id + '" ' + (ex[t.id]?'checked':'') + ' class="accent-cyan-400"><span>' + esc(t.lbl) + '</span></label>'; }).join('') : '<div class="text-xs text-khrMuted">Нет узлов.</div>';
-      openM('m-note-edit');
-    }
-    function openNoteView(id) {
-      var n = st.knowledge.find(function (x) { return x.id===id; }); if (!n) return;
-      viewNoteId = id; $('nv-meta').textContent = (n.category||'Заметка') + ' · ' + n.date; $('nv-title').textContent = n.title;
-      $('nv-sum').textContent = n.summary; $('nv-body').textContent = n.content;
-      $('nv-tags').innerHTML = (n.tags||[]).map(function (t) { return '<span class="px-2 py-0.5 rounded bg-white/[0.06] text-xs">#' + esc(t) + '</span>'; }).join('');
-      $('nv-links').innerHTML = linksOf(n.id).map(function (l) { var nm = entName(l.sourceId===n.id?l.targetId:l.sourceId); return nm ? '<span class="px-2 py-0.5 rounded bg-cyan-500/15 text-xs text-cyan-200">🔗 ' + esc(nm) + '</span>' : ''; }).join('');
-      openM('m-note-view');
-    }
-    $('btn-new-note').onclick = function () { openNoteEd(null); };
-    $('btn-nv-edit').onclick = function () { closeM('m-note-view'); if (viewNoteId) openNoteEd(viewNoteId); };
-    $('kb-tags').onclick = function (e) { var b = e.target.closest('[data-kbt]'); if (b) { kbTag = b.dataset.kbt; renderKB(); } };
-    $('kb-search').oninput = renderKB;
-    $('kb-list').onclick = function (e) {
-      var o = e.target.closest('[data-opn]'); if (o) return openNoteView(o.dataset.opn);
-      var ed = e.target.closest('[data-edn]'); if (ed) return openNoteEd(ed.dataset.edn);
-      var d = e.target.closest('[data-deln]'); if (d) { var id = d.dataset.deln; st.knowledge = st.knowledge.filter(function (x) { return x.id!==id; }); st.links = st.links.filter(function (l) { return l.sourceId!==id && l.targetId!==id; }); save(); renderKB(); toast('Удалено'); }
-    };
-    $('f-note-edit').onsubmit = function (e) {
-      e.preventDefault();
-      var id = $('ne-id').value, title = $('ne-title').value.trim(), cat = $('ne-cat').value, tags = $('ne-tags').value.split(',').map(function (t) { return t.replace(/^#/,'').trim(); }).filter(Boolean);
-      var sum = $('ne-sum').value.trim(), body = $('ne-body').value.trim(); if (!title) return;
-      var nid = id || uid('n');
-      if (id) { var n = st.knowledge.find(function (x) { return x.id===id; }); if (n) { n.title=title; n.category=cat; n.tags=tags.length?tags:[cat]; n.summary=sum||body.slice(0,140); n.content=body; } }
-      else st.knowledge.unshift({id:nid, title:title, category:cat, date:'Только что', tags:tags.length?tags:[cat], files:[], summary:sum||body.slice(0,140), content:body});
-      var ch = Array.prototype.slice.call(document.querySelectorAll('#ne-links input:checked')).map(function (i) { return i.value; });
-      st.links = st.links.filter(function (l) { return l.sourceId!==nid && l.targetId!==nid; });
-      ch.forEach(function (t) { st.links.push({id:uid('l'), sourceId:nid, targetId:t, label:'связь'}); });
-      save(); closeM('m-note-edit'); renderKB(); if (tab==='graph') { buildGraph(); renderInspector(); } toast('Сохранено');
-    };
-
-    /* === ГРАФ СВЯЗЕЙ === */
-    var cv = $('graph-canvas'), ctx = cv ? cv.getContext('2d') : null, gNodes = [], gEdges = [], zoom = 1, drag = null, selNode = null;
-    function addLink(a, b, lbl) {
-      if (!a || !b || a === b) return false;
-      if (st.links.some(function (l) { return (l.sourceId===a && l.targetId===b) || (l.sourceId===b && l.targetId===a); })) { toast('Уже связаны'); return false; }
-      st.links.push({id:uid('l'), sourceId:a, targetId:b, label:(lbl||'связь').trim()});
-      save(); buildGraph(); renderInspector(); toast('Узлы соединены!'); return true;
-    }
-    function buildGraph() {
-      var prev = {}; gNodes.forEach(function (n) { prev[n.id] = {x:n.x, y:n.y}; });
-      var items = [];
-      if (gFilt !== 'quest') st.knowledge.forEach(function (n) { items.push({id:n.id, kind:'note', title:n.title, summary:n.summary, tags:(n.tags||[]).map(String)}); });
-      if (gFilt !== 'note') st.quests.forEach(function (q) { var d = q.steps.filter(function (s) { return s.done; }).length; items.push({id:q.id, kind:'quest', title:q.title, summary:'Квест: '+d+'/'+q.steps.length, tags:[q.category||'Личное']}); });
-      var w = (cv && cv.clientWidth) || 700, h = (cv && cv.clientHeight) || 440;
-      gNodes = items.map(function (it, i) { var a = i/Math.max(items.length,1)*Math.PI*2, r = Math.min(w,h)*.3, p = prev[it.id]; return Object.assign({}, it, {x:p?p.x:w/2+Math.cos(a)*r, y:p?p.y:h/2+Math.sin(a)*r, vx:0, vy:0}); });
-      var byId = {}; gNodes.forEach(function (n) { byId[n.id] = n; });
-      gEdges = [];
-      st.links.forEach(function (l) { if (byId[l.sourceId] && byId[l.targetId]) gEdges.push({source:byId[l.sourceId], target:byId[l.targetId], label:l.label||'', manual:true}); });
-      if (autoLinks) for (var i=0;i<gNodes.length;i++) for (var j=i+1;j<gNodes.length;j++) {
-        var a = gNodes[i], b = gNodes[j];
-        if (gEdges.some(function (e) { return (e.source.id===a.id && e.target.id===b.id) || (e.source.id===b.id && e.target.id===a.id); })) continue;
-        var sh = a.tags.map(function (t){return t.toLowerCase();}).filter(function (t){return b.tags.map(function (x){return x.toLowerCase();}).indexOf(t)!==-1;});
-        if (sh.length) gEdges.push({source:a, target:b, label:sh[0], manual:false});
-      }
-      if (selNode) selNode = byId[selNode.id] || null;
-    }
-    function stepPhys() {
-      var w = (cv && cv.clientWidth) || 700, h = (cv && cv.clientHeight) || 440;
-      for (var i=0;i<gNodes.length;i++) {
-        var n1 = gNodes[i]; if (drag && drag.id===n1.id) continue;
-        n1.vx += (w/2 - n1.x)*.003; n1.vy += (h/2 - n1.y)*.003;
-        for (var j=0;j<gNodes.length;j++) { if (i===j) continue; var n2 = gNodes[j], dx = n1.x-n2.x, dy = n1.y-n2.y, d = Math.hypot(dx,dy)||1; if (d<150) { var f=(150-d)*.02; n1.vx+=dx/d*f; n1.vy+=dy/d*f; } }
-      }
-      gEdges.forEach(function (e) {
-        var dx = e.target.x-e.source.x, dy = e.target.y-e.source.y, d = Math.hypot(dx,dy)||1, p = (d-130)*(e.manual?.007:.003);
-        if (!drag || drag.id!==e.source.id) { e.source.vx+=dx/d*p; e.source.vy+=dy/d*p; }
-        if (!drag || drag.id!==e.target.id) { e.target.vx-=dx/d*p; e.target.vy-=dy/d*p; }
-      });
-      gNodes.forEach(function (n) { if (drag && drag.id===n.id) return; n.vx*=.84; n.vy*=.84; n.x=Math.max(55,Math.min(w-55,n.x+n.vx)); n.y=Math.max(40,Math.min(h-40,n.y+n.vy)); });
-    }
-    function drawGraph() {
-      if (!cv || !ctx) return;
-      var dpr = window.devicePixelRatio || 1, w = cv.clientWidth, h = cv.clientHeight; if (!w || !h) return;
-      if (cv.width !== Math.round(w*dpr) || cv.height !== Math.round(h*dpr)) { cv.width = Math.round(w*dpr); cv.height = Math.round(h*dpr); }
-      ctx.save(); ctx.scale(dpr, dpr); ctx.clearRect(0,0,w,h);
-      ctx.translate(w/2,h/2); ctx.scale(zoom,zoom); ctx.translate(-w/2,-h/2);
-      gEdges.forEach(function (e) {
-        var act = selNode && (e.source.id===selNode.id || e.target.id===selNode.id);
-        ctx.save(); ctx.beginPath(); if (!e.manual) ctx.setLineDash([4,4]);
-        ctx.moveTo(e.source.x, e.source.y); ctx.lineTo(e.target.x, e.target.y);
-        ctx.strokeStyle = e.manual ? (act?'#22d3ee':'rgba(34,211,238,.55)') : (act?'rgba(129,140,248,.65)':'rgba(255,255,255,.12)');
-        ctx.lineWidth = e.manual ? (act?2.4:1.8) : 1.1; ctx.stroke();
-        if (e.manual && e.label) { ctx.font='10px Inter,sans-serif'; ctx.textAlign='center'; ctx.fillStyle='rgba(165,243,252,.85)'; ctx.fillText(e.label,(e.source.x+e.target.x)/2,(e.source.y+e.target.y)/2-5); }
-        ctx.restore();
-      });
-      gNodes.forEach(function (n) {
-        var sel = selNode && selNode.id===n.id, fst = linkMode && linkFirst===n.id, col = n.kind==='quest'?'#34d399':'#818cf8';
-        if (sel || fst) { ctx.beginPath(); ctx.arc(n.x,n.y,19,0,Math.PI*2); ctx.fillStyle = fst?'rgba(34,211,238,.28)':'rgba(129,140,248,.22)'; ctx.fill(); }
-        ctx.beginPath(); ctx.arc(n.x,n.y,sel?10:8,0,Math.PI*2); ctx.fillStyle = fst?'#22d3ee':(sel?'#fff':col); ctx.fill();
-        ctx.font = (sel?'600 ':'500 ') + '11px Inter,sans-serif'; ctx.textAlign='center'; ctx.fillStyle = sel?'#F1F2F4':'#B4B8C0';
-        ctx.fillText(n.title.length>25?n.title.slice(0,24)+'…':n.title, n.x, n.y+22);
-      });
-      ctx.restore();
-    }
-    function renderInspector() {
-      document.querySelectorAll('.gf-btn').forEach(function (b) { var a = b.dataset.gf===gFilt; b.className='gf-btn px-2.5 py-1 rounded-lg text-xs '+(a?'bg-white/[0.12] text-khrInk':'text-khrMuted'); });
-      if (!selNode) { $('gd-title').textContent='Выберите узел на графе'; $('gd-sum').textContent='Нажмите на кружок слева для редактирования или создания связи.'; $('gd-tags').innerHTML=''; $('gd-ctrl').classList.add('hidden'); return; }
-      $('gd-title').textContent = (selNode.kind==='quest'?'🎯 ':'🧠 ') + selNode.title; $('gd-sum').textContent = selNode.summary;
-      $('gd-tags').innerHTML = (selNode.tags||[]).map(function (t) { return '<span class="px-2 py-0.5 rounded bg-white/[0.06] text-[11px]">#' + esc(t) + '</span>'; }).join('');
-      $('gd-ctrl').classList.remove('hidden');
-      var oth = st.quests.map(function (q) { return {id:q.id, lbl:'🎯 '+q.title}; }).concat(st.knowledge.map(function (n) { return {id:n.id, lbl:'🧠 '+n.title}; })).filter(function (x) { return x.id!==selNode.id; });
-      $('sel-gd-target').innerHTML = oth.length ? oth.map(function (o) { return '<option value="' + o.id + '">' + esc(o.lbl) + '</option>'; }).join('') : '<option value="">Нет узлов</option>';
-      var nl = linksOf(selNode.id);
-      $('gd-links').innerHTML = nl.length ? nl.map(function (l) { return '<div class="flex items-center justify-between gap-2 px-2 py-1 rounded-lg bg-white/[0.04] text-xs"><div class="truncate">' + esc(entName(l.sourceId===selNode.id?l.targetId:l.sourceId)) + '</div><button type="button" data-dl="' + l.id + '" class="text-khrMuted hover:text-rose-300">×</button></div>'; }).join('') : '<div class="text-xs text-khrMuted">Связей нет.</div>';
-    }
-    function updLinkUI() {
-      $('btn-link-mode').textContent = '🔗 Связывание: ' + (linkMode ? 'ВКЛ' : 'ВЫКЛ');
-      $('btn-link-mode').className = 'px-3 py-1.5 rounded-xl border text-xs font-medium ' + (linkMode ? 'bg-cyan-500/25 border-cyan-400/50 text-cyan-200' : 'bg-white/[0.06] border-white/15');
-      $('link-banner').classList.toggle('hidden', !linkMode);
-      if (linkMode) $('link-hint').textContent = linkFirst ? 'Выбран: ' + entName(linkFirst) + '. Нажмите на второй узел!' : 'Нажмите на первый узел, затем на второй.';
-    }
-    if (cv) {
-      cv.onpointerdown = function (e) {
-        var r = cv.getBoundingClientRect(), x = (e.clientX-r.left-r.width/2)/zoom+r.width/2, y = (e.clientY-r.top-r.height/2)/zoom+r.height/2;
-        var hit = null; for (var i=gNodes.length-1;i>=0;i--) if (Math.hypot(x-gNodes[i].x, y-gNodes[i].y) <= 24) { hit = gNodes[i]; break; }
-        if (!hit) return;
-        if (linkMode) {
-          if (!linkFirst) { linkFirst = hit.id; selNode = hit; updLinkUI(); renderInspector(); }
-          else if (linkFirst === hit.id) { linkFirst = null; updLinkUI(); }
-          else { addLink(linkFirst, hit.id, 'связь'); linkFirst = null; selNode = hit; updLinkUI(); renderInspector(); }
-          return;
-        }
-        drag = hit; selNode = hit; renderInspector();
-      };
-      window.addEventListener('pointermove', function (e) { if (!drag) return; var r = cv.getBoundingClientRect(); drag.x = (e.clientX-r.left-r.width/2)/zoom+r.width/2; drag.y = (e.clientY-r.top-r.height/2)/zoom+r.height/2; });
-      window.addEventListener('pointerup', function () { drag = null; });
-    }
-    $('btn-link-mode').onclick = function () { linkMode = !linkMode; linkFirst = null; updLinkUI(); };
-    $('btn-link-off').onclick = function () { linkMode = false; linkFirst = null; updLinkUI(); };
-    $('chk-auto-links').onchange = function (e) { autoLinks = e.target.checked; buildGraph(); };
-    document.querySelectorAll('.gf-btn').forEach(function (b) { b.onclick = function () { gFilt = b.dataset.gf; buildGraph(); renderInspector(); }; });
-    $('btn-zoom-in').onclick = function () { zoom = Math.min(1.8, zoom + .15); };
-    $('btn-zoom-out').onclick = function () { zoom = Math.max(.6, zoom - .15); };
-    $('btn-zoom-reset').onclick = function () { zoom = 1; buildGraph(); };
-    $('btn-gd-add').onclick = function () { if (selNode && addLink(selNode.id, $('sel-gd-target').value, $('inp-gd-label').value)) $('inp-gd-label').value = ''; };
-    $('gd-links').onclick = function (e) { var b = e.target.closest('[data-dl]'); if (b) { st.links = st.links.filter(function (l) { return l.id!==b.dataset.dl; }); save(); buildGraph(); renderInspector(); } };
-    $('btn-gd-open').onclick = function () { if (selNode) selNode.kind==='quest' ? go('quests') : openNoteView(selNode.id); };
-    $('btn-gd-edit').onclick = function () {
-      if (!selNode) return;
-      if (selNode.kind === 'note') openNoteEd(selNode.id);
-      else { var q = st.quests.find(function (x) { return x.id===selNode.id; }); if (q) { $('qe-id').value=q.id; $('qe-title').value=q.title; $('qe-cat').value=q.category||'Личное'; openM('m-quest-edit'); } }
-    };
-    $('f-quest-edit').onsubmit = function (e) {
-      e.preventDefault(); var q = st.quests.find(function (x) { return x.id===$('qe-id').value; });
-      if (q) { q.title = $('qe-title').value.trim() || q.title; q.category = $('qe-cat').value; save(); closeM('m-quest-edit'); buildGraph(); renderInspector(); toast('Обновлено'); }
-    };
-    function loop() { if (tab === 'graph') { stepPhys(); drawGraph(); } requestAnimationFrame(loop); }
-
-    /* === ИСТОРИЯ === */
-    function renderHist() {
-      var q = ($('hist-search').value || '').trim().toLowerCase();
-      var arr = st.history.filter(function (h) { return !q || (h.query+' '+h.reply).toLowerCase().indexOf(q)!==-1; });
-      var box = $('hist-list'); box.innerHTML = '';
-      if (!arr.length) { box.innerHTML = '<div class="p-8 rounded-2xl glass text-center text-sm text-khrMuted">История пуста.</div>'; return; }
-      var lbls = { quest:'🎯 Квест', update_quest:'🔄 Обновлён', update_step:'🧩 Шаг', reminder:'📅 Календарь', note:'🧠 Заметка', chat:'💬 Чат' };
-      arr.forEach(function (h) {
-        var el = document.createElement('article'); el.className = 'p-4 rounded-2xl glass flex flex-col gap-2 rise';
-        el.innerHTML = '<div class="flex items-center justify-between gap-2 text-xs"><div class="flex items-center gap-2"><span class="px-2 py-0.5 rounded bg-white/[0.07] text-indigo-200">' + (lbls[h.action]||'💬') + '</span><span class="text-khrMuted">' + esc(h.time) + '</span></div><div class="flex gap-1.5"><button type="button" data-reph="' + h.id + '" class="px-2 py-1 rounded-lg bg-indigo-500/15 text-indigo-200">↻ Повторить</button><button type="button" data-delh="' + h.id + '" class="px-2 py-1 rounded-lg text-khrMuted">Удалить</button></div></div><div class="text-sm font-medium">Вы: ' + esc(h.query) + '</div><div class="text-xs text-khrSoft">' + esc(h.reply) + '</div>';
-        box.appendChild(el);
-      });
-    }
-    $('hist-search').oninput = renderHist;
-    $('hist-list').onclick = function (e) {
-      var r = e.target.closest('[data-reph]'); if (r) { var it = st.history.find(function (x) { return x.id===r.dataset.reph; }); if (it) { go('chat'); send(it.query); } return; }
-      var d = e.target.closest('[data-delh]'); if (d) { st.history = st.history.filter(function (x) { return x.id!==d.dataset.delh; }); save(); renderHist(); }
-    };
-    $('btn-hist-chat').onclick = function () { st.messages = []; save(); renderChat(); toast('Чат очищен'); };
-    $('btn-hist-all').onclick = function () { st.history = []; save(); renderHist(); toast('История очищена'); };
-
-    /* === НАСТРОЙКИ И ВВОД === */
-    $('btn-new-quest').onclick = function () { renderSpaceSelectors(); openM('m-quest'); };
-    $('f-quest').onsubmit = function (e) {
-      e.preventDefault(); var t = $('nq-title').value.trim(), s = $('nq-steps').value.split('\n').map(function (x) { return x.trim(); }).filter(Boolean);
-      if (!t || !s.length) return;
-      st.quests.unshift({id:uid('q'), title:t, category:$('nq-cat').value, spaceId:$('nq-space').value, createdAt:'Только что', steps:normSteps(s)});
-      $('nq-title').value=''; $('nq-steps').value=''; closeM('m-quest'); save(); renderAllActive(); toast('Квест создан');
-    };
-    function openSet() {
-      document.querySelectorAll('input[name="ai-mode"]').forEach(function (r) { r.checked = r.value === st.settings.mode; });
-      $('s-url').value = st.settings.proxyUrl || API_DEF; $('s-model').value = st.settings.model || 'auto'; $('s-key').value = st.settings.apiKey || '';
-      $('test-res').textContent = ''; $('s-groq-box').classList.toggle('hidden', st.settings.mode !== 'groq'); openM('m-settings');
-    }
-    $('btn-settings').onclick = openSet; $('btn-status').onclick = openSet;
-    document.querySelectorAll('input[name="ai-mode"]').forEach(function (r) { r.onchange = function () { $('s-groq-box').classList.toggle('hidden', r.value !== 'groq'); }; });
-    $('btn-save-set').onclick = function () {
-      var c = document.querySelector('input[name="ai-mode"]:checked');
-      st.settings = { mode:c?c.value:'groq', proxyUrl:($('s-url').value.trim()||API_DEF).replace(/\/+$/,''), model:$('s-model').value, apiKey:$('s-key').value.trim() };
-      save(); updStatus(); closeM('m-settings'); toast('Сохранено');
-    };
-    $('btn-test').onclick = function () {
-      var url = ($('s-url').value.trim()||API_DEF).replace(/\/+$/,''), k = $('s-key').value.trim(), h = {'Accept':'application/json'}; if (k) h['X-Groq-Key'] = k;
-      $('test-res').textContent = 'Проверка…';
-      fetch(url, {method:'GET', headers:h}).then(function (r) { return r.json().catch(function(){return{};}).then(function (d) { if (!r.ok) throw new Error(d.error || 'HTTP '+r.status); $('test-res').textContent='✓ Работает!'; $('test-res').className='text-xs text-emerald-300'; }); })
-        .catch(function (e) { $('test-res').textContent = 'Ошибка: ' + e.message; $('test-res').className = 'text-xs text-rose-300'; });
-    };
-    $('btn-reset-all').onclick = function () { st = defState(); activeTimers = {}; selNode = null; openSteps = {}; editStep = null; save(); updStatus(); renderSpaceSelectors(); renderChat(); renderAllActive(); renderTimersBar(); closeM('m-settings'); toast('Сброшено'); };
-
-    var ci = $('chat-input'), cc = $('chat-composer'), fi = $('chat-file');
-    ci.onfocus = function () { cc.classList.add('focus'); }; ci.onblur = function () { cc.classList.remove('focus'); };
-    ci.oninput = function () { ci.style.height = 'auto'; ci.style.height = Math.min(ci.scrollHeight, 144) + 'px'; };
-    ci.onkeydown = function (e) { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); send(); } };
-    $('btn-send').onclick = function () { send(); };
-    $('btn-attach').onclick = function () { fi.click(); };
-    fi.onchange = function () { addFiles(fi.files); fi.value = ''; };
-    ['dragenter','dragover'].forEach(function (ev) { cc.addEventListener(ev, function (e) { e.preventDefault(); cc.classList.add('drop'); }); });
-    cc.ondragleave = function () { cc.classList.remove('drop'); };
-    cc.ondrop = function (e) { e.preventDefault(); cc.classList.remove('drop'); if (e.dataTransfer && e.dataTransfer.files) addFiles(e.dataTransfer.files); };
-  $('chat-prompts').onclick = function (e) {
-  var b = e.target.closest('[data-prompt]');
-  if (!b) return;
-  ci.value = b.dataset.prompt;
-  ci.focus();
-  ci.selectionStart = ci.selectionEnd = ci.value.length;
-};
-    $('btn-new-chat').onclick = function () { st.messages = []; save(); renderChat(); toast('Чат очищен (история сохранена)'); };
-
-    window.onresize = function () { if (tab === 'graph') drawGraph(); };
-    window.onload = function () { updBadges(); updStatus(); updChatCatUI(); renderSpaceSelectors(); go('chat'); renderChat(); buildGraph(); loop(); };
-  })();
-  </script>
+  <!-- Модули логики (Части 3, 4, 5) -->
+  <script src="app-core.js"></script>
+  <script src="app-chat.js"></script>
+  <script src="app-views.js"></script>
 </body>
 </html>
