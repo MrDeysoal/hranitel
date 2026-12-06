@@ -990,11 +990,15 @@
     }
 
     if ($('cal-events-list')) {
-      $('cal-events-list').onchange = function (e) {
+     $('cal-events-list').onchange = function (e) {
         var cb = e.target.closest('[data-tog-rem]');
         if (!cb) return;
         var r = K.state.reminders.find(function (x) { return x.id === cb.dataset.togRem; });
         if (!r) return;
+        if (cb.checked && K.daysDiff(r.date) > 0 && !confirm('Дата события (' + K.fmtDateShort(r.date) + ') ещё не наступила. Отметить выполненным заранее?')) {
+          cb.checked = false;
+          return;
+        }
         r.done = cb.checked;
         if (r.done && !r.xpGiven) { r.xpGiven = true; K.addXp(15, 'событие выполнено'); }
         else if (!r.done && r.xpGiven) { r.xpGiven = false; K.addXp(-15); }
