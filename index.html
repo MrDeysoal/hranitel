@@ -10,7 +10,7 @@
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.8.0/mammoth.browser.min.js" defer></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js" defer></script>
-  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="styles.css?v=5">
 </head>
 <body>
 
@@ -67,7 +67,7 @@
         <span class="text-xs" style="color:var(--ink-muted);">▾</span>
       </button>
 
-      <!-- 7 разделов навигации (с Главной) -->
+      <!-- 7 разделов навигации -->
       <nav class="flex flex-col gap-1 mb-4" aria-label="Разделы">
         <button type="button" data-nav="home" class="khr-nav-item is-active">
           <span class="flex items-center gap-2.5"><span>🏠</span><span>Главная</span></span>
@@ -164,7 +164,7 @@
         </div>
       </header>
 
-      <!-- ==================== 0. ГЛАВНАЯ (ОБЗОР + ТОП КВЕСТОВ + ФОКУС + БЫСТРЫЙ ЧАТ) ==================== -->
+      <!-- ==================== 0. ГЛАВНАЯ ==================== -->
       <section id="view-home" class="w-full max-w-5xl mx-auto flex flex-col gap-6 khr-anim-rise">
         <!-- Верх: Топ активных квестов -->
         <div>
@@ -175,7 +175,7 @@
           <div id="home-top-quests" class="grid grid-cols-1 md:grid-cols-3 gap-3.5"></div>
         </div>
 
-        <!-- Центр: Ближайшие события + Сводка фокуса -->
+        <!-- Центр: Ближайшие события + Пульс пространства -->
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
           <div class="lg:col-span-7 khr-card p-5 flex flex-col gap-3">
             <div class="flex items-center justify-between">
@@ -198,14 +198,14 @@
           </div>
         </div>
 
-        <!-- Низ: Быстрый запуск чата прямо с Главной -->
+        <!-- Низ: Быстрый запрос Хранителю -->
         <div class="flex flex-col gap-3">
           <div class="flex items-center justify-between">
             <span class="text-xs font-semibold uppercase tracking-widest" style="color:var(--ink-soft);">💬 Быстрый запрос Хранителю</span>
             <span id="home-chat-space-hint" class="text-xs" style="color:var(--ink-muted);">Ответ откроется в Чате</span>
           </div>
-          <form id="home-quick-chat-form" class="khr-input-shell p-2.5 flex items-center gap-2">
-            <input id="home-quick-chat-input" type="text" placeholder="Напишите цель, рецепт, заметку или дату события…" class="flex-1 min-w-0 px-2.5 py-2 bg-transparent border-0 outline-none text-sm sm:text-base">
+          <form id="home-quick-chat-form" autocomplete="off" class="khr-input-shell p-2.5 flex items-center gap-2">
+            <input id="home-quick-chat-input" type="text" autocomplete="off" placeholder="Напишите цель, рецепт, заметку или дату события…" class="flex-1 min-w-0 px-2.5 py-2 bg-transparent border-0 outline-none text-sm sm:text-base">
             <button type="submit" class="khr-btn khr-btn-primary !px-4 !py-2 shrink-0">Отправить ➤</button>
           </form>
           <div id="home-prompts" class="grid grid-cols-1 md:grid-cols-3 gap-2.5">
@@ -225,9 +225,9 @@
         </div>
       </section>
 
-      <!-- ==================== 1. ЧАТ (ТОЛЬКО ЧАТ + КОМПАКТНАЯ ПОЛОСКА КВЕСТОВ СВЕРХУ) ==================== -->
+      <!-- ==================== 1. ЧАТ ==================== -->
       <section id="view-chat" class="hidden w-full max-w-4xl mx-auto flex flex-col gap-4 khr-anim-rise">
-        <!-- Супер-компактная полоска активных квестов сверху -->
+        <!-- Компактная полоска активных квестов сверху -->
         <div id="chat-mini-quests-wrap" class="flex items-center gap-2 overflow-x-auto pb-1 khr-scroll"></div>
 
         <!-- Строка ввода (Drag & Drop файлов) -->
@@ -238,7 +238,7 @@
             <button id="btn-attach" type="button" class="khr-btn khr-btn-ghost !p-2.5 shrink-0" title="Прикрепить файлы (.txt, .md, .docx, .pdf)">
               📎
             </button>
-            <textarea id="chat-input" rows="1" placeholder="Напишите цель, заметку, дату или перетащите файл (.txt, .md, .docx, .pdf)…" class="flex-1 min-w-0 py-2 px-1 bg-transparent border-0 outline-none resize-none text-[15px] sm:text-base leading-snug max-h-40 khr-scroll"></textarea>
+            <textarea id="chat-input" rows="1" autocomplete="off" placeholder="Напишите цель, заметку, дату или перетащите файл (.txt, .md, .docx, .pdf)…" class="flex-1 min-w-0 py-2 px-1 bg-transparent border-0 outline-none resize-none text-[15px] sm:text-base leading-snug max-h-40 khr-scroll"></textarea>
             <button id="btn-send" type="button" class="khr-btn khr-btn-primary !px-3.5 !py-2.5 shrink-0" title="Отправить (Enter)">
               ➤
             </button>
@@ -256,7 +256,7 @@
           <input id="chat-file-input" type="file" multiple class="hidden" accept=".txt,.md,.csv,.json,.log,.docx,.pdf,.py,.js,.html">
         </div>
 
-        <!-- Подсказки (показываются только когда в текущем пространстве чат пуст) -->
+        <!-- Подсказки (видны, когда чат пуст) -->
         <div id="chat-prompts" class="grid grid-cols-1 md:grid-cols-3 gap-2.5">
           <button type="button" data-prompt="Сделай пошаговый рецепт с таймерами: " class="khr-card khr-card-hover p-3 text-left">
             <div class="text-[11px] font-semibold uppercase tracking-wider mb-0.5" style="color:var(--accent-light);">🍳 Рецепт</div>
@@ -284,7 +284,7 @@
       <!-- ==================== 2. КВЕСТЫ ==================== -->
       <section id="view-quests" class="hidden w-full max-w-5xl mx-auto flex flex-col gap-5 khr-anim-rise">
         <div class="khr-input-shell p-2 flex items-center gap-2">
-          <input id="quick-quest-input" type="text" placeholder="Новая цель или квест (нажмите Enter для быстрого создания)…" class="flex-1 min-w-0 px-3 py-2 bg-transparent border-0 outline-none text-sm sm:text-base">
+          <input id="quick-quest-input" type="text" autocomplete="off" placeholder="Новая цель или квест (нажмите Enter для быстрого создания)…" class="flex-1 min-w-0 px-3 py-2 bg-transparent border-0 outline-none text-sm sm:text-base">
           <button type="button" id="btn-quick-quest-add" class="khr-btn khr-btn-primary shrink-0">Создать +</button>
         </div>
 
@@ -358,9 +358,9 @@
               <div id="cal-grid" class="khr-cal-grid"></div>
             </div>
 
-            <form id="form-new-event" class="khr-card p-5 flex flex-col gap-3">
+            <form id="form-new-event" autocomplete="off" class="khr-card p-5 flex flex-col gap-3">
               <div class="text-sm font-semibold">+ Новое напоминание</div>
-              <input id="inp-ev-title" type="text" required placeholder="Название события или даты" class="khr-field">
+              <input id="inp-ev-title" type="text" required autocomplete="off" placeholder="Название события или даты" class="khr-field">
               <div class="grid grid-cols-2 gap-2.5">
                 <input id="inp-ev-date" type="date" required class="khr-field">
                 <input id="inp-ev-time" type="time" value="10:00" class="khr-field">
@@ -402,7 +402,7 @@
         </div>
 
         <div class="khr-card p-4 flex flex-col gap-3">
-          <input id="kb-search" type="text" placeholder="Поиск по заметкам, тегам и прикреплённым файлам…" class="khr-field">
+          <input id="kb-search" type="text" autocomplete="off" placeholder="Поиск по заметкам, тегам и прикреплённым файлам…" class="khr-field">
           <div id="kb-tags-bar" class="flex flex-wrap items-center gap-1.5"></div>
         </div>
 
@@ -471,7 +471,7 @@
               <div class="p-3 rounded-xl flex flex-col gap-2" style="background:var(--bg-input);border:1px solid var(--border);">
                 <div class="text-xs font-semibold">Связать вручную:</div>
                 <select id="sel-graph-target" class="khr-field !py-1.5 !text-xs"></select>
-                <input id="inp-graph-link-label" type="text" placeholder="Подпись связи (напр.: основа проекта)" class="khr-field !py-1.5 !text-xs">
+                <input id="inp-graph-link-label" type="text" autocomplete="off" placeholder="Подпись связи (напр.: основа проекта)" class="khr-field !py-1.5 !text-xs">
                 <button type="button" id="btn-graph-add-link" class="khr-btn khr-btn-primary !py-1.5 text-xs">+ Соединить</button>
               </div>
               <div>
@@ -496,7 +496,7 @@
           </div>
         </div>
         <div class="khr-card p-3.5">
-          <input id="history-search" type="text" placeholder="Поиск по истории запросов и ответов…" class="khr-field">
+          <input id="history-search" type="text" autocomplete="off" placeholder="Поиск по истории запросов и ответов…" class="khr-field">
         </div>
         <div id="history-list" class="flex flex-col gap-3"></div>
       </section>
@@ -536,7 +536,7 @@
         <button type="button" data-close-modal class="khr-btn !p-2">✕</button>
       </div>
       <div id="spaces-modal-list" class="flex flex-col gap-3 mb-5"></div>
-      <form id="form-new-space" class="p-4 rounded-2xl flex flex-col gap-3" style="background:var(--bg-input);border:1px solid var(--border);">
+      <form id="form-new-space" autocomplete="off" class="p-4 rounded-2xl flex flex-col gap-3" style="background:var(--bg-input);border:1px solid var(--border);">
         <div id="space-form-title" class="text-sm font-semibold" style="color:var(--accent-light);">+ Создать новое пространство</div>
         <input type="hidden" id="inp-space-edit-id" value="">
         <div class="grid grid-cols-12 gap-2.5">
@@ -552,9 +552,9 @@
             <option value="🛒">🛒</option>
             <option value="✨">✨</option>
           </select>
-          <input id="inp-space-name" type="text" required placeholder="Название (напр.: Наша семья / Стартап)" class="khr-field col-span-9 sm:col-span-10">
+          <input id="inp-space-name" type="text" required autocomplete="off" placeholder="Название (напр.: Наша семья / Стартап)" class="khr-field col-span-9 sm:col-span-10">
         </div>
-        <input id="inp-space-members" type="text" placeholder="Участники через запятую (напр.: Вы, Мама, Папа)" class="khr-field">
+        <input id="inp-space-members" type="text" autocomplete="off" placeholder="Участники через запятую (напр.: Вы, Мама, Папа)" class="khr-field">
         <div class="flex items-center gap-2">
           <button type="submit" id="btn-space-submit" class="khr-btn khr-btn-primary flex-1">Сохранить пространство</button>
           <button type="button" id="btn-space-cancel-edit" class="khr-btn hidden">Отмена</button>
@@ -570,9 +570,9 @@
         <h3 id="modal-quest-title" class="text-lg font-bold m-0">🎯 Новый квест</h3>
         <button type="button" data-close-modal class="khr-btn !p-2">✕</button>
       </div>
-      <form id="form-quest" class="flex flex-col gap-3">
+      <form id="form-quest" autocomplete="off" class="flex flex-col gap-3">
         <input type="hidden" id="inp-q-id" value="">
-        <input id="inp-q-title" type="text" required placeholder="Название цели или квеста" class="khr-field">
+        <input id="inp-q-title" type="text" required autocomplete="off" placeholder="Название цели или квеста" class="khr-field">
         <div class="grid grid-cols-2 gap-2.5">
           <select id="sel-q-space" class="khr-field"></select>
           <select id="sel-q-tier" class="khr-field">
@@ -581,7 +581,7 @@
             <option value="hard">Сложный квест (+120 XP)</option>
           </select>
         </div>
-        <input id="inp-q-deadline" type="text" placeholder="Ориентир / время (напр.: До 20:00 или 30 мин)" class="khr-field">
+        <input id="inp-q-deadline" type="text" autocomplete="off" placeholder="Ориентир / время (напр.: До 20:00 или 30 мин)" class="khr-field">
         <textarea id="inp-q-steps" rows="5" placeholder="Шаги (каждый с новой строки; для таймера укажите минуты, напр.: Замариновать 30 мин)" class="khr-field"></textarea>
         <button type="submit" class="khr-btn khr-btn-primary w-full mt-1">Сохранить квест</button>
       </form>
@@ -595,12 +595,12 @@
         <h3 id="modal-note-title" class="text-lg font-bold m-0">📚 Новая заметка</h3>
         <button type="button" data-close-modal class="khr-btn !p-2">✕</button>
       </div>
-      <form id="form-note" class="flex flex-col gap-3">
+      <form id="form-note" autocomplete="off" class="flex flex-col gap-3">
         <input type="hidden" id="inp-n-id" value="">
-        <input id="inp-n-title" type="text" required placeholder="Заголовок заметки" class="khr-field">
+        <input id="inp-n-title" type="text" required autocomplete="off" placeholder="Заголовок заметки" class="khr-field">
         <select id="sel-n-space" class="khr-field"></select>
         <textarea id="inp-n-summary" rows="5" required placeholder="Текст заметки, конспекта или идеи…" class="khr-field"></textarea>
-        <input id="inp-n-tags" type="text" placeholder="Теги через запятую (напр.: ИИ, Архитектура, Идея)" class="khr-field">
+        <input id="inp-n-tags" type="text" autocomplete="off" placeholder="Теги через запятую (напр.: ИИ, Архитектура, Идея)" class="khr-field">
         <button type="submit" class="khr-btn khr-btn-primary w-full mt-1">Сохранить заметку</button>
       </form>
     </div>
@@ -628,8 +628,8 @@
         <div class="font-semibold mb-1.5" style="color:var(--ink-soft);">Лестница званий:</div>
         <div id="prof-ranks-list" class="flex flex-wrap gap-1.5"></div>
       </div>
-      <form id="form-profile" class="flex gap-2 pt-3" style="border-top:1px solid var(--border);">
-        <input id="inp-prof-name" type="text" required placeholder="Имя в профиле" class="khr-field flex-1">
+      <form id="form-profile" autocomplete="off" class="flex gap-2 pt-3" style="border-top:1px solid var(--border);">
+        <input id="inp-prof-name" type="text" required autocomplete="off" placeholder="Имя в профиле" class="khr-field flex-1">
         <button type="submit" class="khr-btn khr-btn-primary shrink-0">Сохранить имя</button>
       </form>
     </div>
@@ -709,8 +709,8 @@
   <!-- Всплывающие уведомления -->
   <div id="khr-toast-host" class="fixed bottom-20 md:bottom-6 right-4 z-[70] flex flex-col gap-2 max-w-xs w-full pointer-events-none"></div>
 
-  <script src="app-core.js"></script>
-  <script src="app-chat.js"></script>
-  <script src="app-views.js"></script>
+  <script src="app-core.js?v=5"></script>
+  <script src="app-chat.js?v=5"></script>
+  <script src="app-views.js?v=5"></script>
 </body>
 </html>
