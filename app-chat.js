@@ -901,17 +901,46 @@
   /* ================= СОБЫТИЯ ГЛАВНОЙ, ЧАТА И ИСТОРИИ ================= */
   function initChatEvents() {
     // 1. Главная: быстрый чат, подсказки, события, клик по квесту
-    if ($('home-quick-chat-form')) {
-      $('home-quick-chat-form').onsubmit = function (e) {
-        e.preventDefault();
-        var inp = $('home-quick-chat-input');
-        var v = inp ? inp.value.trim() : '';
-        if (!v) return;
-        inp.value = '';
-        K.go('chat');
-        sendMessage(v);
-      };
+  function submitHomeQuickChat() {
+      var inp = $('home-quick-chat-input');
+      var v = inp ? inp.value.trim() : '';
+      if (!v) {
+        if (inp) inp.focus();
+        K.toast('Введите текст запроса');
+        return;
+      }
+      inp.value = '';
+      K.go('chat');
+      setTimeout(function () { sendMessage(v); }, 30);
     }
+
+    if ($('home-quick-chat-form')) {
+      var hForm = $('home-quick-chat-form');
+      var hBtn = hForm.querySelector('button[type="submit"]');
+      hForm.addEventListener('submit', function (e) {
+        e.preventDefault();
+        submitHomeQuickChat();
+      });
+      if (hBtn) {
+        hBtn.addEventListener('click', function (e) {
+          e.preventDefault();
+          submitHomeQuickChat();
+        });
+      }
+    }
+
+    // Если ввели текст на Главной и нажали «Открыть Чат» — переносим текст в поле Чата
+    document.addEventListener('click', function (e) {
+      var toChat = e.target.closest('[data-nav="chat"]');
+      if (!toChat) return;
+      var hInp = $('home-quick-chat-input');
+      var cInp = $('chat-input');
+      if (hInp && cInp && hInp.value.trim() && !cInp.value.trim()) {
+        cInp.value = hInp.value.trim();
+        hInp.value = '';
+        setTimeout(function () { cInp.focus(); }, 60);
+      }
+    }, true);
 
     if ($('home-prompts')) {
       $('home-prompts').onclick = function (e) {
