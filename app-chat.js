@@ -31,6 +31,7 @@
   }
 
   function getScopedMessages() {
+    if (!Array.isArray(K.state.chat)) K.state.chat = [];
     if (K.state.activeSpaceId === 'all') return K.state.chat;
     return K.state.chat.filter(function (m) {
       return (m.spaceId || 'personal') === K.state.activeSpaceId;
@@ -77,11 +78,10 @@
   }
 
   function inferSpaceId(hintText, fallbackId) {
-    // Если пользователь находится внутри конкретного пространства — сохраняем именно туда
     if (K.state.activeSpaceId !== 'all') return K.state.activeSpaceId;
     if (fallbackId) return fallbackId;
     var s = String(hintText || '').toLowerCase();
-    var spaces = K.state.spaces;
+    var spaces = K.state.spaces || [];
     var findBy = function (id, rx) {
       return spaces.find(function (sp) { return sp.id === id || rx.test(sp.name.toLowerCase()); });
     };
@@ -107,15 +107,14 @@
   }
 
   /* =========================================================
-     1. ГЛАВНАЯ СТРАНИЦА (ТОП КВЕСТОВ + СОБЫТИЯ + ПУЛЬС + ЧАТ)
+     1. ГЛАВНАЯ СТРАНИЦА
      ========================================================= */
   function renderHome() {
-    var activeQuests = K.state.quests.filter(function (q) {
+    var activeQuests = (K.state.quests || []).filter(function (q) {
       var notDone = !(q.steps.length && q.steps.every(function (s) { return s.done; }));
       return notDone && inActiveSpace(q.spaceId);
     });
 
-    // 1) Топ активных квестов (крупные карточки сверху)
     var topBox = $('home-top-quests');
     if (topBox) {
       var top = activeQuests.slice(0, 3);
@@ -144,10 +143,9 @@
       }
     }
 
-    // 2) Ближайшие события из календаря
     var evBox = $('home-upcoming-events');
     if (evBox) {
-      var upcoming = K.state.reminders
+      var upcoming = (K.state.reminders || [])
         .filter(function (r) { return !r.done && inActiveSpace(r.spaceId); })
         .sort(function (a, b) { return (a.date + a.time).localeCompare(b.date + b.time); })
         .slice(0, 3);
@@ -173,14 +171,13 @@
       }
     }
 
-    // 3) Пульс пространства
     var pulseBox = $('home-pulse-stats');
     if (pulseBox) {
-      var scopedQuests = K.state.quests.filter(function (q) { return inActiveSpace(q.spaceId); });
+      var scopedQuests = (K.state.quests || []).filter(function (q) { return inActiveSpace(q.spaceId); });
       var totalS = 0, doneS = 0;
       scopedQuests.forEach(function (q) { q.steps.forEach(function (s) { totalS++; if (s.done) doneS++; }); });
       var pct = totalS ? Math.round((doneS / totalS) * 100) : 0;
-      var notesCnt = K.state.notes.filter(function (n) { return inActiveSpace(n.spaceId); }).length;
+      var notesCnt = (K.state.notes || []).filter(function (n) { return inActiveSpace(n.spaceId); }).length;
 
       pulseBox.innerHTML =
         '<div class="p-2.5 rounded-xl" style="background:var(--bg-input);border:1px solid var(--border-subtle);">' +
@@ -209,7 +206,7 @@
   function renderChatMiniQuests() {
     var wrap = $('chat-mini-quests-wrap');
     if (!wrap) return;
-    var active = K.state.quests.filter(function (q) {
+    var active = (K.state.quests || []).filter(function (q) {
       return !(q.steps.length && q.steps.every(function (s) { return s.done; })) && inActiveSpace(q.spaceId);
     }).slice(0, 5);
 
@@ -232,7 +229,6 @@
       }).join('');
   }
 
-  /* ================= ЧИПСЫ ПРИКРЕПЛЁННЫХ ФАЙЛОВ ================= */
   function renderFileChips() {
     var ul = $('chat-chips');
     if (!ul) return;
@@ -256,12 +252,14 @@
     K.toast('📎 Прикреплено файлов: ' + arr.length);
   }
 
-  /* ================= СИСТЕМНЫЙ ПРОМПТ И GROQ API ================= */
+  /* =========================================================
+     3. СИСТЕМНЫЙ ПРОМПТ, GROQ API И ПАРСЕР
+     ========================================================= */
   function buildSystemPrompt(writeSpaceId) {
     var targetSp = K.getSpace(writeSpaceId);
     var mem = [];
-    var spaceQuests = K.state.quests.filter(function (q) { return q.spaceId === writeSpaceId; });
-    var refQuests = spaceQuests.length ? spaceQuests : K.state.quests;
+    var spaceQuests = (K.state.quests || []).filter(function (q) { return q.spaceId === writeSpaceId; });
+    var refQuests = spaceQuests.length ? spaceQuests : (K.state.quests || []);
 
     if (refQuests.length) {
       mem.push('ТЕКУЩИЕ КВЕСТЫ:\n' + refQuests.slice(0, 3).map(function (q, i) {
@@ -277,8 +275,8 @@
       'ОБЯЗАТЕЛЬНЫЙ ФОРМАТ ОТВЕТА:',
       '1) СНАЧАЛА напиши 2–3 коротких живых предложения на русском (обычным текстом, БЕЗ JSON и БЕЗ тегов). Никогда не начинай ответ с <hranitel_data>.',
       '2) ВЫБОР ACTION: если просят рецепт, план, инструкцию или цель по шагам — ВСЕГДА ставь "action":"quest" (никогда не ставь "chat", если заполняешь steps!). Для дат и ДР — "action":"reminder". Для файлов/конспектов — "action":"note". Для уточнения текущего квеста — "update_quest" или "update_step".',
-      '3) КОМПАКТНОСТЬ JSON (чтобы не обрезался): делай 3–6 лаконичных шагов; в "substeps" максимум 6 коротких пунктов; поле "reminder" добавляй только при action:"reminder".',
-      '4) ТАЙМЕРЫ: если шаг длится по времени (варить 20 мин, мариновать 30 мин), пиши число минут в "timerMin".',
+      '3) КОМПАКТНОСТЬ JSON: делай 3–6 лаконичных шагов; в "substeps" максимум 6 коротких пунктов; поле "reminder" добавляй только при action:"reminder".',
+      '4) ТАЙМЕРЫ: если шаг длится по времени (варить 20 мин, жарить 5 мин), пиши число минут в "timerMin".',
       '5) В самом конце строго внутри <hranitel_data>...</hranitel_data> (без ```json) верни валидный компактный JSON:',
       '{"action":"quest|update_quest|update_step|reminder|note|chat","title":"Коротко до 48 симв.","category":"Личное|Семья|Работа|Учёба","deadline":"Сегодня","summary":"Суть в 1 предложении","tags":["тег1","тег2"],"steps":[{"text":"Шаг с глагола","details":"Короткая инструкция","timerMin":0,"substeps":["Пункт 1","Пункт 2"]}],"questions":["Быстрый ответ 1","Быстрый ответ 2"]}',
       mem.length ? ('\nКОНТЕКСТ:\n' + mem.join('\n\n')) : ''
@@ -286,7 +284,7 @@
   }
 
   async function requestGroq(promptText, writeSpaceId) {
-    var recent = K.state.chat
+    var recent = (K.state.chat || [])
       .filter(function (m) {
         return (m.role === 'user' || m.role === 'bot') && (m.spaceId || 'personal') === writeSpaceId;
       })
@@ -438,7 +436,7 @@
     }
 
     var fallbackText = display.replace(/<hranitel_data>[\s\S]*$/gi, '').trim() ||
-      'Ответ ИИ оборвался на полуслове. Попробуйте отправить запрос чуть короче или очистите этот чат.';
+      'Ответ ИИ оборвался на полуслове. Попробуйте отправить запрос чуть короче.';
 
     return {
       displayText: fallbackText,
@@ -501,8 +499,8 @@
       };
     }
 
-    if (/рецепт|готов|блюд|ужин|салат|оливье|курин|суп|таймер/i.test(userText)) {
-      var dish = userText.replace(/^(сделай пошаговый рецепт с таймерами:|рецепт:?)\s*/i, '').trim() || 'Домашний ужин';
+    if (/рецепт|готов|блюд|ужин|завтрак|омлет|амлет|салат|оливье|курин|суп|таймер/i.test(userText)) {
+      var dish = userText.replace(/^(сделай пошаговый рецепт с таймерами:|рецепт:?)\s*/i, '').trim() || 'Домашнее блюдо';
       return {
         displayText: 'Собрал пошаговый рецепт «' + dish + '» с подпунктами и таймерами. Нажми ⏱ рядом с шагом, чтобы запустить отсчёт!',
         meta: {
@@ -514,9 +512,9 @@
           tags: ['Рецепт', 'Таймер'],
           reminder: null,
           steps: normSteps([
-            { text: 'Подготовить основные ингредиенты', details: 'Выложите всё заранее на стол:', timerMin: 0, substeps: ['Основные продукты по рецепту', 'Специи, соль и масло', 'Посуда и ножи'] },
-            { text: 'Термическая обработка / варка (20 мин)', details: 'Готовьте на среднем огне и следите за таймером.', timerMin: 20, substeps: [] },
-            { text: 'Собрать блюдо и подать к столу (10 мин)', details: 'Смешайте ингредиенты, попробуйте на соль и украсьте.', timerMin: 10, substeps: [] }
+            { text: 'Подготовить основные ингредиенты', details: 'Выложите всё заранее на стол:', timerMin: 0, substeps: ['Основные продукты по рецепту', 'Специи, соль и масло', 'Посуда и сковорода / кастрюля'] },
+            { text: 'Приготовить на среднем огне (10 мин)', details: 'Готовьте до готовности и следите за таймером.', timerMin: 10, substeps: [] },
+            { text: 'Подать к столу (5 мин)', details: 'Украсьте и проверьте на соль перед подачей.', timerMin: 5, substeps: [] }
           ]),
           questions: ['Пересчитай на 2 порции', 'Перенеси в пространство Семья']
         }
@@ -525,7 +523,7 @@
 
     if (curFiles && curFiles.length && !/цель|квест|план|разб/i.test(userText)) {
       return {
-        displayText: 'Изучил прикреплённые файлы и сохранил структурированную выжимку в Базу знаний (+15 XP).',
+        displayText: 'Изучил прикреплённые файлы и сохранил выжимку в Базу знаний (+15 XP).',
         meta: {
           action: 'note',
           title: (curFiles[0].name || 'Заметка из файла').slice(0, 52),
@@ -561,7 +559,9 @@
     };
   }
 
-  /* ================= ОТРИСОВКА ЛЕНТЫ ЧАТА ================= */
+  /* =========================================================
+     4. ОТРИСОВКА ЛЕНТЫ ЧАТА
+     ========================================================= */
   function renderChat() {
     renderChatMiniQuests();
 
@@ -613,10 +613,10 @@
       var actionBlock = '';
 
       if (m.action === 'quest' && m.questId) {
-        var qObj = K.state.quests.find(function (x) { return x.id === m.questId; });
+        var qObj = (K.state.quests || []).find(function (x) { return x.id === m.questId; });
         var curSpId = qObj ? qObj.spaceId : (m.spaceId || 'personal');
         var curSp = K.getSpace(curSpId);
-        var spBtns = K.state.spaces.map(function (sp) {
+        var spBtns = (K.state.spaces || []).map(function (sp) {
           var isSel = sp.id === curSpId;
           var stStyle = isSel
             ? 'background:var(--pill-active-bg);border-color:var(--border-strong);color:var(--ink);font-weight:600;'
@@ -646,7 +646,7 @@
         replyBlock = '<div class="pt-3 mt-1 flex flex-col gap-2" style="border-top:1px solid var(--border-subtle);">' +
           (chips ? '<div class="flex flex-wrap gap-1.5">' + chips + '</div>' : '') +
           '<form data-inline-reply="1" class="flex gap-2">' +
-            '<input type="text" placeholder="Ответить на вопросы ИИ вручную…" class="khr-field !py-1.5 !text-xs flex-1">' +
+            '<input type="text" autocomplete="off" placeholder="Ответить на вопросы ИИ вручную…" class="khr-field !py-1.5 !text-xs flex-1">' +
             '<button type="submit" class="khr-btn !py-1.5 !px-3 text-xs shrink-0">Ответить</button>' +
           '</form>' +
         '</div>';
@@ -661,64 +661,71 @@
     thread.scrollTop = thread.scrollHeight;
   }
 
-  /* ================= ОТПРАВКА СООБЩЕНИЯ ================= */
+  /* =========================================================
+     5. ОТПРАВКА СООБЩЕНИЯ (С ПОЛНОЙ ЗАЩИТОЙ ОТ СБОЕВ)
+     ========================================================= */
   async function sendMessage(forcedText) {
     if (isBusy) return;
-    var input = $('chat-input');
-    var rawText = (typeof forcedText === 'string' ? forcedText : (input ? input.value : '')).trim();
-    if (!rawText && !attachedFiles.length) return;
-
-    var curFiles = attachedFiles.slice();
-    var dispText = rawText || ('Прикреплённые файлы (' + curFiles.length + ' шт.)');
+    var typingEl = null;
     var writeSpaceId = getWriteSpaceId();
 
-    K.state.chat.push({
-      id: K.uid('m'),
-      role: 'user',
-      spaceId: writeSpaceId,
-      text: dispText,
-      files: curFiles.map(function (f) { return f.name; })
-    });
-
-    if (typeof forcedText !== 'string' && input) {
-      input.value = '';
-      input.style.height = 'auto';
-    }
-    attachedFiles = [];
-    renderFileChips();
-    K.save();
-    K.updateBadges();
-    renderChat();
-
-    isBusy = true;
-    if ($('chat-composer')) $('chat-composer').classList.add('is-busy');
-
-    var thread = $('chat-thread');
-    var typingEl = document.createElement('div');
-    typingEl.className = 'khr-card px-4 py-3 self-start inline-flex gap-1.5 khr-typing';
-    typingEl.innerHTML = '<i></i><i></i><i></i>';
-    if (thread) {
-      thread.hidden = false;
-      thread.appendChild(typingEl);
-      thread.scrollTop = thread.scrollHeight;
-    }
-
-    var fullPrompt = dispText + (curFiles.length
-      ? '\n\nПРИКРЕПЛЁННЫЕ ФАЙЛЫ:\n' + curFiles.map(function (f) { return '=== ' + f.name + ' ===\n' + f.text; }).join('\n\n')
-      : '');
-    var snapStep = stepContext;
-
     try {
+      var input = $('chat-input');
+      var rawText = (typeof forcedText === 'string' ? forcedText : (input ? input.value : '')).trim();
+      if (!rawText && !attachedFiles.length) return;
+
+      if (!Array.isArray(K.state.chat)) K.state.chat = [];
+      if (!Array.isArray(K.state.history)) K.state.history = [];
+
+      var curFiles = attachedFiles.slice();
+      var dispText = rawText || ('Прикреплённые файлы (' + curFiles.length + ' шт.)');
+
+      K.state.chat.push({
+        id: K.uid('m'),
+        role: 'user',
+        spaceId: writeSpaceId,
+        text: dispText,
+        files: curFiles.map(function (f) { return f.name; })
+      });
+
+      if (typeof forcedText !== 'string' && input) {
+        input.value = '';
+        input.style.height = 'auto';
+      }
+      attachedFiles = [];
+      renderFileChips();
+      K.save();
+      K.updateBadges();
+      renderChat();
+
+      isBusy = true;
+      if ($('chat-composer')) $('chat-composer').classList.add('is-busy');
+
+      var thread = $('chat-thread');
+      typingEl = document.createElement('div');
+      typingEl.className = 'khr-card px-4 py-3 self-start inline-flex gap-1.5 khr-typing';
+      typingEl.innerHTML = '<i></i><i></i><i></i>';
+      if (thread) {
+        thread.hidden = false;
+        thread.appendChild(typingEl);
+        thread.scrollTop = thread.scrollHeight;
+      }
+
+      var fullPrompt = dispText + (curFiles.length
+        ? '\n\nПРИКРЕПЛЁННЫЕ ФАЙЛЫ:\n' + curFiles.map(function (f) { return '=== ' + f.name + ' ===\n' + f.text; }).join('\n\n')
+        : '');
+      var snapStep = stepContext;
+
       var parsed;
       if (K.state.aiMode === 'groq') {
         var rawReply = await requestGroq(fullPrompt, writeSpaceId);
         parsed = parseAiReply(rawReply, dispText, curFiles);
       } else {
-        await new Promise(function (r) { setTimeout(r, 280); });
+        await new Promise(function (r) { setTimeout(r, 260); });
         parsed = buildDemoReply(dispText, curFiles);
       }
 
-      if (typingEl.parentNode) typingEl.remove();
+      if (typingEl && typingEl.parentNode) typingEl.remove();
 
       var meta = parsed.meta;
       var act = meta.action || 'chat';
@@ -824,8 +831,9 @@
         action: act
       });
     } catch (err) {
-      if (typingEl.parentNode) typingEl.remove();
+      if (typingEl && typingEl.parentNode) typingEl.remove();
       stepContext = null;
+      if (!Array.isArray(K.state.chat)) K.state.chat = [];
       K.state.chat.push({
         id: K.uid('m'),
         role: 'error',
@@ -840,12 +848,14 @@
     }
   }
 
-  /* ================= ИСТОРИЯ ЗАПРОСОВ ================= */
+  /* =========================================================
+     6. ИСТОРИЯ ЗАПРОСОВ
+     ========================================================= */
   function renderHistory() {
     var box = $('history-list');
     if (!box) return;
     var q = ($('history-search') ? $('history-search').value : '').trim().toLowerCase();
-    var list = K.state.history.filter(function (h) {
+    var list = (K.state.history || []).filter(function (h) {
       var okSp = inActiveSpace(h.spaceId);
       var okQ = !q || (h.query + ' ' + h.reply).toLowerCase().indexOf(q) !== -1;
       return okSp && okQ;
@@ -885,96 +895,79 @@
     }).join('');
   }
 
-  /* ================= ПОМОЩНИК: ОТКРЫТЬ КВЕСТ ================= */
   function openQuestById(questId) {
-    var q = K.state.quests.find(function (x) { return x.id === questId; });
-    if (!q) {
-      K.toast('Этот квест уже удалён', 'danger');
-      return;
-    }
+    var q = (K.state.quests || []).find(function (x) { return x.id === questId; });
+    if (!q) { K.toast('Этот квест уже удалён', 'danger'); return; }
     if (K.state.activeSpaceId !== 'all' && K.state.activeSpaceId !== q.spaceId) {
       K.setActiveSpace(q.spaceId);
     }
     K.go('quests');
   }
 
-  /* ================= СОБЫТИЯ ГЛАВНОЙ, ЧАТА И ИСТОРИИ ================= */
-  function initChatEvents() {
-    // 1. Главная: быстрый чат, подсказки, события, клик по квесту
   function submitHomeQuickChat() {
-      var inp = $('home-quick-chat-input');
-      var v = inp ? inp.value.trim() : '';
-      if (!v) {
-        if (inp) inp.focus();
-        K.toast('Введите текст запроса');
-        return;
-      }
-      inp.value = '';
-      K.go('chat');
-      setTimeout(function () { sendMessage(v); }, 30);
+    var inp = $('home-quick-chat-input');
+    var v = inp ? inp.value.trim() : '';
+    if (!v) {
+      if (inp) inp.focus();
+      K.toast('Введите текст запроса');
+      return;
     }
+    inp.value = '';
+    K.go('chat');
+    setTimeout(function () { sendMessage(v); }, 25);
+  }
 
-    if ($('home-quick-chat-form')) {
-      var hForm = $('home-quick-chat-form');
-      var hBtn = hForm.querySelector('button[type="submit"]');
-      hForm.addEventListener('submit', function (e) {
+  /* =========================================================
+     7. НАДЁЖНЫЕ ОБРАБОТЧИКИ СОБЫТИЙ
+     ========================================================= */
+  function initChatEvents() {
+    // Отключаем браузерное автозаполнение (убирает белый фон при вводе)
+    ['home-quick-chat-input', 'chat-input', 'quick-quest-input', 'kb-search', 'history-search'].forEach(function (id) {
+      var el = $(id);
+      if (el) el.setAttribute('autocomplete', 'off');
+    });
+
+    // Глобальный обработчик submit (Главная + ручной ответ под вопросом ИИ)
+    document.addEventListener('submit', function (e) {
+      if (e.target && e.target.id === 'home-quick-chat-form') {
         e.preventDefault();
         submitHomeQuickChat();
-      });
-      if (hBtn) {
-        hBtn.addEventListener('click', function (e) {
-          e.preventDefault();
-          submitHomeQuickChat();
-        });
+        return;
       }
-    }
+      if (e.target && e.target.hasAttribute('data-inline-reply')) {
+        e.preventDefault();
+        var inp = e.target.querySelector('input');
+        var v = inp ? inp.value.trim() : '';
+        if (v && !isBusy) sendMessage(v);
+      }
+    });
 
-    // Если ввели текст на Главной и нажали «Открыть Чат» — переносим текст в поле Чата
+    // Глобальный обработчик click (кнопка отправки в Чате, квесты, перенос пространств, подсказки)
     document.addEventListener('click', function (e) {
+      if (e.target.closest('#btn-send')) {
+        e.preventDefault();
+        sendMessage();
+        return;
+      }
+
       var toChat = e.target.closest('[data-nav="chat"]');
-      if (!toChat) return;
-      var hInp = $('home-quick-chat-input');
-      var cInp = $('chat-input');
-      if (hInp && cInp && hInp.value.trim() && !cInp.value.trim()) {
-        cInp.value = hInp.value.trim();
-        hInp.value = '';
-        setTimeout(function () { cInp.focus(); }, 60);
-      }
-    }, true);
-
-    if ($('home-prompts')) {
-      $('home-prompts').onclick = function (e) {
-        var b = e.target.closest('[data-home-prompt]');
-        if (!b || !$('home-quick-chat-input')) return;
-        $('home-quick-chat-input').value = b.dataset.homePrompt;
-        $('home-quick-chat-input').focus();
-      };
-    }
-
-   if ($('home-upcoming-events')) {
-      $('home-upcoming-events').onchange = function (e) {
-        var cb = e.target.closest('[data-home-rem]');
-        if (!cb) return;
-        var r = K.state.reminders.find(function (x) { return x.id === cb.dataset.homeRem; });
-        if (!r) return;
-        if (cb.checked && K.daysDiff(r.date) > 0 && !confirm('Дата события (' + K.fmtDateShort(r.date) + ') ещё не наступила. Отметить выполненным заранее?')) {
-          cb.checked = false;
-          return;
+      if (toChat) {
+        var hInp = $('home-quick-chat-input');
+        var cInp = $('chat-input');
+        if (hInp && cInp && hInp.value.trim() && !cInp.value.trim()) {
+          cInp.value = hInp.value.trim();
+          hInp.value = '';
+          setTimeout(function () { cInp.focus(); }, 60);
         }
-        r.done = cb.checked;
-        if (r.done && !r.xpGiven) { r.xpGiven = true; K.addXp(15, 'событие выполнено'); }
-        K.save();
-        K.refreshAll();
-      };
-    }
+        return;
+      }
 
-    // Глобальный клик по карточкам/кнопкам открытия квеста (Главная + Чат + Мини-полоска)
-    document.addEventListener('click', function (e) {
       var oq = e.target.closest('[data-open-quest]');
       if (oq) {
         openQuestById(oq.dataset.openQuest);
         return;
       }
+
       var mv = e.target.closest('[data-move-q-space]');
       if (mv) {
         var parts = mv.dataset.moveQSpace.split('|');
@@ -982,7 +975,6 @@
         var q = K.state.quests.find(function (x) { return x.id === qId; });
         if (!q) { K.toast('Этот квест уже удалён', 'danger'); return; }
         q.spaceId = targetSpId;
-        // Переносим связанную заметку в то же пространство
         var link = K.state.manualLinks.find(function (l) {
           return (l.to === 'quest:' + qId && l.from.indexOf('note:') === 0) ||
                  (l.from === 'quest:' + qId && l.to.indexOf('note:') === 0);
@@ -998,20 +990,55 @@
         K.toast('Перенесено в ' + sp.icon + ' ' + sp.name);
         return;
       }
+
+      var hp = e.target.closest('[data-home-prompt]');
+      if (hp && $('home-quick-chat-input')) {
+        $('home-quick-chat-input').value = hp.dataset.homePrompt;
+        $('home-quick-chat-input').focus();
+        return;
+      }
+
+      var cp = e.target.closest('[data-prompt]');
+      if (cp && $('chat-input')) {
+        $('chat-input').value = cp.dataset.prompt;
+        $('chat-input').focus();
+        return;
+      }
+
+      var qr = e.target.closest('[data-quick-reply]');
+      if (qr && !isBusy) {
+        sendMessage(qr.dataset.quickReply);
+        return;
+      }
+
+      if (e.target.closest('[data-switch-demo]')) {
+        K.state.aiMode = 'demo';
+        K.save();
+        K.updateBadges();
+        K.toast('✨ Автономный Демо-режим включён');
+      }
     });
 
-    // 2. Чат: ввод, файлы, выбор пространства чата
+    // События на Главной (с защитой от досрочного закрытия)
+    document.addEventListener('change', function (e) {
+      var cb = e.target.closest('[data-home-rem]');
+      if (!cb) return;
+      var r = K.state.reminders.find(function (x) { return x.id === cb.dataset.homeRem; });
+      if (!r) return;
+      if (cb.checked && K.daysDiff(r.date) > 0 && !confirm('Дата события (' + K.fmtDateShort(r.date) + ') ещё не наступила. Отметить выполненным заранее?')) {
+        cb.checked = false;
+        return;
+      }
+      r.done = cb.checked;
+      if (r.done && !r.xpGiven) { r.xpGiven = true; K.addXp(15, 'событие выполнено'); }
+      K.save();
+      K.refreshAll();
+    });
+
+    // Поле ввода Чата (Enter и автовысота)
     var input = $('chat-input');
     var composer = $('chat-composer');
     var fileInput = $('chat-file-input');
-
-    if ($('chat-target-space')) {
-      $('chat-target-space').onchange = function () {
-        if (K.state.activeSpaceId !== 'all') {
-          K.setActiveSpace(this.value);
-        }
-      };
-    }
 
     if (input) {
       input.addEventListener('input', function () {
@@ -1026,7 +1053,12 @@
       });
     }
 
-    if ($('btn-send')) $('btn-send').onclick = function () { sendMessage(); };
+    if ($('chat-target-space')) {
+      $('chat-target-space').onchange = function () {
+        if (K.state.activeSpaceId !== 'all') K.setActiveSpace(this.value);
+      };
+    }
+
     if ($('btn-attach') && fileInput) $('btn-attach').onclick = function () { fileInput.click(); };
     if (fileInput) {
       fileInput.onchange = function () {
@@ -1056,55 +1088,16 @@
       };
     }
 
-    if ($('chat-prompts')) {
-      $('chat-prompts').onclick = function (e) {
-        var b = e.target.closest('[data-prompt]');
-        if (!b || !input) return;
-        input.value = b.dataset.prompt;
-        input.focus();
-      };
-    }
-
     if ($('btn-clear-chat')) {
       $('btn-clear-chat').onclick = function () {
-        if (K.state.activeSpaceId === 'all') {
-          K.state.chat = [];
-        } else {
-          K.state.chat = K.state.chat.filter(function (m) {
-            return (m.spaceId || 'personal') !== K.state.activeSpaceId;
-          });
-        }
-        K.save();
-        K.updateBadges();
-        renderChat();
+        if (K.state.activeSpaceId === 'all') K.state.chat = [];
+        else K.state.chat = K.state.chat.filter(function (m) { return (m.spaceId || 'personal') !== K.state.activeSpaceId; });
+        K.save(); K.updateBadges(); renderChat();
         K.toast('Чат очищен (запросы сохранены в Истории)');
       };
     }
 
-    if ($('chat-thread')) {
-      $('chat-thread').onclick = function (e) {
-        var qr = e.target.closest('[data-quick-reply]');
-        if (qr && !isBusy) { sendMessage(qr.dataset.quickReply); return; }
-
-        if (e.target.closest('[data-switch-demo]')) {
-          K.state.aiMode = 'demo';
-          K.save();
-          K.updateBadges();
-          K.toast('✨ Автономный Демо-режим включён');
-        }
-      };
-
-      $('chat-thread').onsubmit = function (e) {
-        var f = e.target.closest('[data-inline-reply]');
-        if (!f) return;
-        e.preventDefault();
-        var inp = f.querySelector('input');
-        var v = inp ? inp.value.trim() : '';
-        if (v && !isBusy) sendMessage(v);
-      };
-    }
-
-    // 3. История
+    // История
     if ($('history-search')) $('history-search').oninput = renderHistory;
 
     if ($('history-list')) {
@@ -1164,7 +1157,6 @@
     initChatEvents();
     renderHome();
     renderChat();
-    // Гарантируем старт именно с вкладки «Главная» (после инициализации app-views.js)
     setTimeout(function () { K.go('home'); }, 0);
   });
 })();
