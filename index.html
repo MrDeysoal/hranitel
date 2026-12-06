@@ -17,13 +17,15 @@
   <!-- ==================== МОБИЛЬНАЯ ШАПКА И XP-ПОЛОСА ==================== -->
   <header class="khr-mobile-header">
     <div class="flex items-center gap-2.5 min-w-0">
-      <div class="w-8 h-8 rounded-xl flex items-center justify-center shrink-0" style="background:var(--accent-soft);border:1px solid var(--border-strong);box-shadow:0 0 12px var(--accent-glow);">
-        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none">
-          <path d="M12 2.5L4.5 5.8v5.7c0 4.8 3.2 9.1 7.5 10.5 4.3-1.4 7.5-5.7 7.5-10.5V5.8L12 2.5z" stroke="var(--accent-light)" stroke-width="1.8" fill="rgba(147,51,234,0.2)"/>
-          <polygon points="12,7.2 15.6,9.3 15.6,13.5 12,15.6 8.4,13.5 8.4,9.3" stroke="var(--accent-bright)" stroke-width="1.4" fill="none"/>
-        </svg>
-      </div>
-      <span class="khr-display-title text-lg font-bold tracking-wider truncate">ХРАНИТЕЛЬ</span>
+      <button type="button" data-nav="home" class="flex items-center gap-2.5 min-w-0 text-left">
+        <div class="w-8 h-8 rounded-xl flex items-center justify-center shrink-0" style="background:var(--accent-soft);border:1px solid var(--border-strong);box-shadow:0 0 12px var(--accent-glow);">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none">
+            <path d="M12 2.5L4.5 5.8v5.7c0 4.8 3.2 9.1 7.5 10.5 4.3-1.4 7.5-5.7 7.5-10.5V5.8L12 2.5z" stroke="var(--accent-light)" stroke-width="1.8" fill="rgba(147,51,234,0.2)"/>
+            <polygon points="12,7.2 15.6,9.3 15.6,13.5 12,15.6 8.4,13.5 8.4,9.3" stroke="var(--accent-bright)" stroke-width="1.4" fill="none"/>
+          </svg>
+        </div>
+        <span class="khr-display-title text-lg font-bold tracking-wider truncate">ХРАНИТЕЛЬ</span>
+      </button>
     </div>
     <div class="flex items-center gap-2 shrink-0">
       <button type="button" id="btn-mobile-lvl" class="khr-pill text-xs font-semibold">
@@ -53,8 +55,8 @@
 
     <!-- ЛЕВЫЙ САЙДБАР (ПК) -->
     <aside class="khr-sidebar khr-scroll overflow-y-auto">
-     <!-- Профиль игрока -->
-      <button type="button" data-open-profile class="flex items-center justify-between gap-2.5 p-2.5 mb-5 rounded-2xl text-left transition hover:opacity-95" style="background:var(--accent-soft);border:1px solid var(--border);">
+      <!-- Профиль игрока -->
+      <button type="button" data-open-profile class="flex items-center justify-between gap-2.5 p-2.5 mb-4 rounded-2xl text-left transition hover:opacity-95" style="background:var(--accent-soft);border:1px solid var(--border);">
         <div class="flex items-center gap-3 min-w-0">
           <div id="sb-avatar" class="w-10 h-10 rounded-xl flex items-center justify-center font-bold text-sm shrink-0 text-white" style="background:var(--accent-grad);box-shadow:0 0 14px var(--accent-glow);">Х</div>
           <div class="min-w-0">
@@ -65,9 +67,12 @@
         <span class="text-xs" style="color:var(--ink-muted);">▾</span>
       </button>
 
-      <!-- 6 разделов навигации -->
-      <nav class="flex flex-col gap-1.5 mb-5" aria-label="Разделы">
-        <button type="button" data-nav="chat" class="khr-nav-item is-active">
+      <!-- 7 разделов навигации (с Главной) -->
+      <nav class="flex flex-col gap-1 mb-4" aria-label="Разделы">
+        <button type="button" data-nav="home" class="khr-nav-item is-active">
+          <span class="flex items-center gap-2.5"><span>🏠</span><span>Главная</span></span>
+        </button>
+        <button type="button" data-nav="chat" class="khr-nav-item">
           <span class="flex items-center gap-2.5"><span>💬</span><span>Чат</span></span>
           <span id="badge-chat" class="khr-nav-badge">0</span>
         </button>
@@ -94,7 +99,7 @@
       </nav>
 
       <!-- Блок пространств с иконками -->
-      <div class="pt-4 mb-5" style="border-top:1px solid var(--border-subtle);">
+      <div class="pt-3.5 mb-4" style="border-top:1px solid var(--border-subtle);">
         <div class="flex items-center justify-between px-2 mb-2">
           <span class="text-[11px] font-semibold uppercase tracking-wider" style="color:var(--ink-muted);">Пространства</span>
           <button type="button" id="btn-open-spaces" class="w-6 h-6 rounded-lg flex items-center justify-center text-sm font-bold transition" style="background:var(--accent-soft);border:1px solid var(--border);color:var(--accent-light);" title="Управление пространствами и участниками">+</button>
@@ -102,7 +107,7 @@
         <div id="sidebar-spaces" class="flex flex-col gap-1"></div>
       </div>
 
-      <!-- Карточка уровня и XP (Вариант 2 — шкала с искрой) -->
+      <!-- Карточка уровня и XP -->
       <div class="khr-level-card">
         <div class="flex items-center justify-between gap-2 mb-2.5">
           <div>
@@ -129,17 +134,19 @@
     <main class="khr-main">
 
       <!-- Верхняя панель ПК -->
-      <header class="khr-desktop-topbar flex items-center justify-between gap-4 mb-7">
+      <header class="khr-desktop-topbar flex items-center justify-between gap-4 mb-6">
         <div class="flex items-center gap-3.5 min-w-0">
-          <h1 class="khr-display-title text-3xl lg:text-4xl font-bold m-0 leading-none">ХРАНИТЕЛЬ</h1>
-          <div class="w-10 h-10 rounded-2xl flex items-center justify-center shrink-0" style="background:var(--accent-soft);border:1px solid var(--border-strong);box-shadow:0 0 18px var(--accent-glow);">
-            <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none">
-              <path d="M12 2.5L4.5 5.8v5.7c0 4.8 3.2 9.1 7.5 10.5 4.3-1.4 7.5-5.7 7.5-10.5V5.8L12 2.5z" stroke="var(--accent-light)" stroke-width="1.7" fill="rgba(147,51,234,0.22)"/>
-              <polygon points="12,7.2 15.6,9.3 15.6,13.5 12,15.6 8.4,13.5 8.4,9.3" stroke="var(--accent-bright)" stroke-width="1.4" fill="none"/>
-            </svg>
-          </div>
+          <button type="button" data-nav="home" class="flex items-center gap-3 text-left group">
+            <h1 class="khr-display-title text-3xl lg:text-4xl font-bold m-0 leading-none group-hover:opacity-90 transition">ХРАНИТЕЛЬ</h1>
+            <div class="w-10 h-10 rounded-2xl flex items-center justify-center shrink-0" style="background:var(--accent-soft);border:1px solid var(--border-strong);box-shadow:0 0 18px var(--accent-glow);">
+              <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none">
+                <path d="M12 2.5L4.5 5.8v5.7c0 4.8 3.2 9.1 7.5 10.5 4.3-1.4 7.5-5.7 7.5-10.5V5.8L12 2.5z" stroke="var(--accent-light)" stroke-width="1.7" fill="rgba(147,51,234,0.22)"/>
+                <polygon points="12,7.2 15.6,9.3 15.6,13.5 12,15.6 8.4,13.5 8.4,9.3" stroke="var(--accent-bright)" stroke-width="1.4" fill="none"/>
+              </svg>
+            </div>
+          </button>
           <div class="hidden xl:block pl-3 ml-1" style="border-left:1px solid var(--border);">
-            <div id="page-subtitle" class="text-xs uppercase tracking-widest font-medium" style="color:var(--ink-muted);">ГЛАВНЫЙ ИНТЕРФЕЙС / ЧАТ</div>
+            <div id="page-subtitle" class="text-xs uppercase tracking-widest font-medium" style="color:var(--ink-muted);">ГЛАВНАЯ / ОБЗОР</div>
             <div id="active-space-indicator" class="text-xs mt-0.5 font-medium" style="color:var(--accent-light);">🌐 Все пространства</div>
           </div>
         </div>
@@ -149,7 +156,7 @@
             <span class="theme-icon">☀️</span>
             <span class="theme-label hidden md:inline text-xs">Светлая</span>
           </button>
-         <button type="button" data-open-ai id="btn-ai-status" class="khr-btn !px-3.5">
+          <button type="button" data-open-ai id="btn-ai-status" class="khr-btn !px-3.5">
             <span id="ai-status-dot" class="w-2 h-2 rounded-full" style="background:var(--accent-bright);box-shadow:0 0 8px var(--accent-bright);"></span>
             <span id="ai-status-label" class="text-xs font-semibold">Groq ИИ</span>
           </button>
@@ -157,11 +164,71 @@
         </div>
       </header>
 
-      <!-- ==================== 1. ЧАТ (СТАРТОВЫЙ ЭКРАН) ==================== -->
-      <section id="view-chat" class="w-full max-w-4xl mx-auto flex flex-col gap-6 khr-anim-rise">
-        <div id="chat-hero-sub-wrap" class="text-sm leading-relaxed" style="color:var(--ink-muted);">
-          Заметки, квесты с подшагами и таймерами, календарь важных дат и общие пространства с начислением XP.
+      <!-- ==================== 0. ГЛАВНАЯ (ОБЗОР + ТОП КВЕСТОВ + ФОКУС + БЫСТРЫЙ ЧАТ) ==================== -->
+      <section id="view-home" class="w-full max-w-5xl mx-auto flex flex-col gap-6 khr-anim-rise">
+        <!-- Верх: Топ активных квестов -->
+        <div>
+          <div class="flex items-center justify-between mb-3">
+            <span class="text-xs font-semibold uppercase tracking-widest" style="color:var(--ink-soft);">🏆 Топ активных квестов</span>
+            <button type="button" data-nav="quests" class="text-xs font-medium hover:underline" style="color:var(--accent-light);">Все квесты →</button>
+          </div>
+          <div id="home-top-quests" class="grid grid-cols-1 md:grid-cols-3 gap-3.5"></div>
         </div>
+
+        <!-- Центр: Ближайшие события + Сводка фокуса -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+          <div class="lg:col-span-7 khr-card p-5 flex flex-col gap-3">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-semibold uppercase tracking-widest" style="color:var(--ink-soft);">📅 Ближайшие события</span>
+              <button type="button" data-nav="calendar" class="text-xs font-medium hover:underline" style="color:var(--accent-light);">Календарь →</button>
+            </div>
+            <div id="home-upcoming-events" class="flex flex-col gap-2"></div>
+          </div>
+
+          <div class="lg:col-span-5 khr-card p-5 flex flex-col justify-between gap-4">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-semibold uppercase tracking-widest" style="color:var(--ink-soft);">⚡ Пульс пространства</span>
+              <button type="button" data-open-profile class="text-xs font-medium hover:underline" style="color:var(--accent-light);">Профиль →</button>
+            </div>
+            <div id="home-pulse-stats" class="grid grid-cols-3 gap-2 text-center"></div>
+            <div id="home-quick-actions" class="grid grid-cols-2 gap-2">
+              <button type="button" data-nav="chat" class="khr-btn text-xs">💬 Открыть Чат</button>
+              <button type="button" data-nav="graph" class="khr-btn text-xs">🕸️ Граф знаний</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Низ: Быстрый запуск чата прямо с Главной -->
+        <div class="flex flex-col gap-3">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-semibold uppercase tracking-widest" style="color:var(--ink-soft);">💬 Быстрый запрос Хранителю</span>
+            <span id="home-chat-space-hint" class="text-xs" style="color:var(--ink-muted);">Ответ откроется в Чате</span>
+          </div>
+          <form id="home-quick-chat-form" class="khr-input-shell p-2.5 flex items-center gap-2">
+            <input id="home-quick-chat-input" type="text" placeholder="Напишите цель, рецепт, заметку или дату события…" class="flex-1 min-w-0 px-2.5 py-2 bg-transparent border-0 outline-none text-sm sm:text-base">
+            <button type="submit" class="khr-btn khr-btn-primary !px-4 !py-2 shrink-0">Отправить ➤</button>
+          </form>
+          <div id="home-prompts" class="grid grid-cols-1 md:grid-cols-3 gap-2.5">
+            <button type="button" data-home-prompt="Сделай пошаговый рецепт с таймерами: " class="khr-card khr-card-hover p-3 text-left">
+              <div class="text-[11px] font-semibold uppercase tracking-wider mb-0.5" style="color:var(--accent-light);">🍳 Рецепт</div>
+              <div class="text-xs" style="color:var(--ink-soft);">Разобрать блюдо по шагам с таймерами</div>
+            </button>
+            <button type="button" data-home-prompt="Напомни " class="khr-card khr-card-hover p-3 text-left">
+              <div class="text-[11px] font-semibold uppercase tracking-wider mb-0.5" style="color:var(--accent-light);">📅 Напоминание</div>
+              <div class="text-xs" style="color:var(--ink-soft);">Поставить дату в календарь</div>
+            </button>
+            <button type="button" data-home-prompt="Составь пошаговый план: " class="khr-card khr-card-hover p-3 text-left">
+              <div class="text-[11px] font-semibold uppercase tracking-wider mb-0.5" style="color:var(--accent-light);">🎯 Цель</div>
+              <div class="text-xs" style="color:var(--ink-soft);">Разбить задачу на простые шаги</div>
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== 1. ЧАТ (ТОЛЬКО ЧАТ + КОМПАКТНАЯ ПОЛОСКА КВЕСТОВ СВЕРХУ) ==================== -->
+      <section id="view-chat" class="hidden w-full max-w-4xl mx-auto flex flex-col gap-4 khr-anim-rise">
+        <!-- Супер-компактная полоска активных квестов сверху -->
+        <div id="chat-mini-quests-wrap" class="flex items-center gap-2 overflow-x-auto pb-1 khr-scroll"></div>
 
         <!-- Строка ввода (Drag & Drop файлов) -->
         <div id="chat-composer" class="khr-input-shell p-3">
@@ -179,7 +246,7 @@
 
           <div class="flex flex-wrap items-center justify-between gap-2 pt-2.5 mt-2.5 text-xs" style="border-top:1px solid var(--border-subtle);">
             <div class="flex flex-wrap items-center gap-1.5">
-              <span style="color:var(--ink-muted);">Куда:</span>
+              <span style="color:var(--ink-muted);">Пространство чата:</span>
               <select id="chat-target-space" class="khr-field !w-auto !py-1 !px-2.5 !text-xs !rounded-lg"></select>
             </div>
             <div class="flex items-center gap-2" style="color:var(--ink-muted);">
@@ -189,52 +256,40 @@
           <input id="chat-file-input" type="file" multiple class="hidden" accept=".txt,.md,.csv,.json,.log,.docx,.pdf,.py,.js,.html">
         </div>
 
-        <!-- 3 быстрые подсказки -->
-        <div id="chat-prompts" class="grid grid-cols-1 md:grid-cols-3 gap-3">
-          <button type="button" data-prompt="Рецепт: Приготовить куриные бёдра в маринаде с рисом на 4 порции с таймерами" class="khr-card khr-card-hover p-3.5 text-left">
-            <div class="text-[11px] font-semibold uppercase tracking-wider mb-1" style="color:var(--accent-light);">🍳 Рецепт</div>
-            <div class="text-xs sm:text-sm" style="color:var(--ink-soft);">Разобрать блюдо по шагам с таймерами</div>
+        <!-- Подсказки (показываются только когда в текущем пространстве чат пуст) -->
+        <div id="chat-prompts" class="grid grid-cols-1 md:grid-cols-3 gap-2.5">
+          <button type="button" data-prompt="Сделай пошаговый рецепт с таймерами: " class="khr-card khr-card-hover p-3 text-left">
+            <div class="text-[11px] font-semibold uppercase tracking-wider mb-0.5" style="color:var(--accent-light);">🍳 Рецепт</div>
+            <div class="text-xs" style="color:var(--ink-soft);">Разобрать блюдо по шагам</div>
           </button>
-          <button type="button" data-prompt="Напоминание: Поставить в календарь защиту проекта через 3 дня в 14:00" class="khr-card khr-card-hover p-3.5 text-left">
-            <div class="text-[11px] font-semibold uppercase tracking-wider mb-1" style="color:var(--accent-light);">📅 Напоминание</div>
-            <div class="text-xs sm:text-sm" style="color:var(--ink-soft);">Поставить важную дату в календарь</div>
+          <button type="button" data-prompt="Напомни " class="khr-card khr-card-hover p-3 text-left">
+            <div class="text-[11px] font-semibold uppercase tracking-wider mb-0.5" style="color:var(--accent-light);">📅 Напоминание</div>
+            <div class="text-xs" style="color:var(--ink-soft);">Поставить дату в календарь</div>
           </button>
-          <button type="button" data-prompt="Работа: Запустить пилотную версию Хранителя и собрать обратную связь" class="khr-card khr-card-hover p-3.5 text-left">
-            <div class="text-[11px] font-semibold uppercase tracking-wider mb-1" style="color:var(--accent-light);">🎯 Цель</div>
-            <div class="text-xs sm:text-sm" style="color:var(--ink-soft);">Разбить задачу на простые шаги + XP</div>
+          <button type="button" data-prompt="Составь пошаговый план: " class="khr-card khr-card-hover p-3 text-left">
+            <div class="text-[11px] font-semibold uppercase tracking-wider mb-0.5" style="color:var(--accent-light);">🎯 Цель</div>
+            <div class="text-xs" style="color:var(--ink-soft);">Разбить задачу на простые шаги</div>
           </button>
         </div>
 
         <!-- Лента сообщений чата -->
-        <div id="chat-thread" role="log" aria-live="polite" class="flex flex-col gap-3.5 max-h-[56vh] overflow-y-auto pr-1 khr-scroll" hidden></div>
+        <div id="chat-thread" role="log" aria-live="polite" class="flex flex-col gap-3.5 max-h-[64vh] overflow-y-auto pr-1 khr-scroll" hidden></div>
 
         <div id="chat-footer-actions" class="flex items-center justify-between text-xs" style="color:var(--ink-muted);" hidden>
-          <span>Все запросы автоматически сохраняются во вкладке «История»</span>
-          <button type="button" id="btn-clear-chat" class="underline underline-offset-4 hover:opacity-80">Начать новый диалог</button>
-        </div>
-
-        <!-- Топ активных квестов прямо под чатом -->
-        <div id="chat-top-wrap" class="pt-2">
-          <div class="flex items-center justify-between mb-3">
-            <span class="text-xs font-semibold uppercase tracking-widest" style="color:var(--ink-soft);">🏆 Топ активных квестов</span>
-            <button type="button" data-nav="quests" class="text-xs font-medium hover:underline" style="color:var(--accent-light);">Все квесты →</button>
-          </div>
-          <div id="chat-top-quests" class="grid grid-cols-1 md:grid-cols-3 gap-3.5"></div>
+          <span id="chat-scope-note">Все запросы автоматически сохраняются во вкладке «История»</span>
+          <button type="button" id="btn-clear-chat" class="underline underline-offset-4 hover:opacity-80">Очистить этот чат</button>
         </div>
       </section>
 
       <!-- ==================== 2. КВЕСТЫ ==================== -->
       <section id="view-quests" class="hidden w-full max-w-5xl mx-auto flex flex-col gap-5 khr-anim-rise">
-        <!-- Быстрое создание квеста (как на макете) -->
         <div class="khr-input-shell p-2 flex items-center gap-2">
           <input id="quick-quest-input" type="text" placeholder="Новая цель или квест (нажмите Enter для быстрого создания)…" class="flex-1 min-w-0 px-3 py-2 bg-transparent border-0 outline-none text-sm sm:text-base">
           <button type="button" id="btn-quick-quest-add" class="khr-btn khr-btn-primary shrink-0">Создать +</button>
         </div>
 
-        <!-- Горизонтальные фильтры пространств (удобно на телефоне и ПК) -->
         <div id="quests-space-pills" class="flex items-center gap-2 overflow-x-auto pb-1 khr-scroll"></div>
 
-        <!-- Сводка и общий прогресс -->
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
           <div class="khr-card p-4">
             <div class="text-xs mb-1" style="color:var(--ink-muted);">Квесты (Активные / Готово)</div>
@@ -258,7 +313,6 @@
           </div>
         </div>
 
-        <!-- Панель фильтров статуса -->
         <div class="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 class="text-lg sm:text-xl font-bold m-0">Активные квесты и цели</h2>
@@ -274,7 +328,6 @@
           </div>
         </div>
 
-        <!-- Карточки квестов -->
         <div id="quests-list" class="flex flex-col gap-4"></div>
       </section>
 
@@ -289,7 +342,6 @@
         </div>
 
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
-          <!-- Левая колонка: месяц + форма -->
           <div class="lg:col-span-5 flex flex-col gap-4">
             <div class="khr-card p-5">
               <div class="flex items-center justify-between mb-4">
@@ -308,7 +360,7 @@
 
             <form id="form-new-event" class="khr-card p-5 flex flex-col gap-3">
               <div class="text-sm font-semibold">+ Новое напоминание</div>
-              <input id="inp-ev-title" type="text" required placeholder="Например: Поздравить маму с ДР" class="khr-field">
+              <input id="inp-ev-title" type="text" required placeholder="Название события или даты" class="khr-field">
               <div class="grid grid-cols-2 gap-2.5">
                 <input id="inp-ev-date" type="date" required class="khr-field">
                 <input id="inp-ev-time" type="time" value="10:00" class="khr-field">
@@ -326,7 +378,6 @@
             </form>
           </div>
 
-          <!-- Правая колонка: список событий -->
           <div class="lg:col-span-7 flex flex-col gap-3">
             <div class="flex items-center justify-between">
               <span id="cal-list-title" class="text-xs font-semibold uppercase tracking-widest" style="color:var(--ink-soft);">Ближайшие события</span>
@@ -382,7 +433,6 @@
         </div>
 
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
-          <!-- Холст графа -->
           <div class="lg:col-span-8 khr-card p-3.5 flex flex-col gap-3">
             <div class="flex flex-wrap items-center justify-between gap-2 px-1">
               <span class="text-xs font-semibold uppercase tracking-wider" style="color:var(--ink-soft);">Интерактивный граф связей</span>
@@ -402,7 +452,6 @@
             </div>
           </div>
 
-          <!-- Инспектор узла -->
           <div class="lg:col-span-4 khr-card p-5 flex flex-col gap-4">
             <div>
               <div class="text-[11px] font-semibold uppercase tracking-wider mb-1" style="color:var(--accent-light);">Карточка узла</div>
@@ -457,7 +506,10 @@
 
   <!-- ==================== МОБИЛЬНАЯ НИЖНЯЯ ПАНЕЛЬ ==================== -->
   <nav class="khr-mobile-nav" aria-label="Мобильная навигация">
-    <button type="button" data-nav="chat" class="khr-mnav-btn is-active">
+    <button type="button" data-nav="home" class="khr-mnav-btn is-active">
+      <span class="text-lg leading-none">🏠</span><span>Главная</span>
+    </button>
+    <button type="button" data-nav="chat" class="khr-mnav-btn">
       <span class="text-lg leading-none">💬</span><span>Чат</span>
     </button>
     <button type="button" data-nav="quests" class="khr-mnav-btn">
@@ -465,9 +517,6 @@
     </button>
     <button type="button" data-nav="calendar" class="khr-mnav-btn">
       <span class="text-lg leading-none">📅</span><span>Календарь</span>
-    </button>
-    <button type="button" data-nav="knowledge" class="khr-mnav-btn">
-      <span class="text-lg leading-none">📚</span><span>База</span>
     </button>
     <button type="button" id="btn-mobile-more" class="khr-mnav-btn">
       <span class="text-lg leading-none">⋯</span><span>Ещё</span>
@@ -482,7 +531,7 @@
       <div class="flex items-center justify-between gap-3 mb-4">
         <div>
           <h3 class="text-lg font-bold m-0">👥 Общие пространства и группы</h3>
-          <p class="text-xs mt-0.5 m-0" style="color:var(--ink-muted);">Индивидуальная иконка группы ставится рядом с каждой её целью</p>
+          <p class="text-xs mt-0.5 m-0" style="color:var(--ink-muted);">У каждого пространства свой чат, а иконка группы ставится рядом с каждой целью</p>
         </div>
         <button type="button" data-close-modal class="khr-btn !p-2">✕</button>
       </div>
@@ -532,7 +581,7 @@
             <option value="hard">Сложный квест (+120 XP)</option>
           </select>
         </div>
-        <input id="inp-q-deadline" type="text" placeholder="Ориентир / время (необязательно, напр.: До 20:00 или 30 мин)" class="khr-field">
+        <input id="inp-q-deadline" type="text" placeholder="Ориентир / время (напр.: До 20:00 или 30 мин)" class="khr-field">
         <textarea id="inp-q-steps" rows="5" placeholder="Шаги (каждый с новой строки; для таймера укажите минуты, напр.: Замариновать 30 мин)" class="khr-field"></textarea>
         <button type="submit" class="khr-btn khr-btn-primary w-full mt-1">Сохранить квест</button>
       </form>
@@ -557,7 +606,7 @@
     </div>
   </div>
 
- <!-- 4A. Профиль игрока -->
+  <!-- 4A. Профиль игрока -->
   <div id="modal-profile" class="khr-modal-backdrop" role="dialog" aria-modal="true">
     <div class="khr-modal-card max-w-lg khr-scroll">
       <div class="flex items-center justify-between mb-4">
@@ -565,13 +614,11 @@
         <button type="button" data-close-modal class="khr-btn !p-2">✕</button>
       </div>
       <div class="p-4 rounded-2xl mb-4 flex flex-col gap-3" style="background:var(--bg-input);border:1px solid var(--border);">
-        <div class="flex items-center justify-between gap-3">
-          <div class="flex items-center gap-3">
-            <div id="prof-avatar" class="w-12 h-12 rounded-2xl flex items-center justify-center font-bold text-lg text-white" style="background:var(--accent-grad);box-shadow:0 0 16px var(--accent-glow);">Х</div>
-            <div>
-              <div id="prof-lvl-title" class="text-base font-bold">Уровень 1 · Новичок</div>
-              <div id="prof-xp-sub" class="text-xs mt-0.5" style="color:var(--ink-muted);">0 / 100 XP до следующего уровня</div>
-            </div>
+        <div class="flex items-center gap-3">
+          <div id="prof-avatar" class="w-12 h-12 rounded-2xl flex items-center justify-center font-bold text-lg text-white" style="background:var(--accent-grad);box-shadow:0 0 16px var(--accent-glow);">Х</div>
+          <div>
+            <div id="prof-lvl-title" class="text-base font-bold">Уровень 1 · Новичок</div>
+            <div id="prof-xp-sub" class="text-xs mt-0.5" style="color:var(--ink-muted);">0 / 100 XP</div>
           </div>
         </div>
         <div id="prof-xp-bar"></div>
@@ -649,18 +696,19 @@
         <button type="button" data-close-modal class="khr-btn !p-2">✕</button>
       </div>
       <div class="flex flex-col gap-2 mb-4">
+        <button type="button" data-nav="knowledge" data-close-modal class="khr-btn justify-start">📚 База знаний</button>
         <button type="button" data-nav="graph" data-close-modal class="khr-btn justify-start">🕸️ Граф связей</button>
         <button type="button" data-nav="history" data-close-modal class="khr-btn justify-start">🕘 История запросов</button>
-        <button type="button" id="btn-more-spaces" class="khr-btn justify-start">👥 Общие пространства и группы</button>
-        <button type="button" data-open-settings data-close-modal class="khr-btn justify-start">⚙️ Настройки ИИ и профиля</button>
+        <button type="button" id="btn-more-spaces" class="khr-btn justify-start">👥 Общие пространства</button>
+        <button type="button" data-open-ai data-close-modal class="khr-btn justify-start">🤖 Подключение ИИ</button>
+        <button type="button" data-open-settings data-close-modal class="khr-btn justify-start">⚙️ Настройки</button>
       </div>
     </div>
   </div>
 
-  <!-- Всплывающие уведомления (+XP, Новый уровень, таймеры) -->
+  <!-- Всплывающие уведомления -->
   <div id="khr-toast-host" class="fixed bottom-20 md:bottom-6 right-4 z-[70] flex flex-col gap-2 max-w-xs w-full pointer-events-none"></div>
 
-  <!-- Модули логики (Части 3, 4, 5) -->
   <script src="app-core.js"></script>
   <script src="app-chat.js"></script>
   <script src="app-views.js"></script>
