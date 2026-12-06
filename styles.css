@@ -731,3 +731,4 @@ select option {
 .khr-typing i:nth-child(3) { animation-delay: 320ms; }
 
 .khr-hidden { display: none !important; }
+[hidden] { display: none !important; }
