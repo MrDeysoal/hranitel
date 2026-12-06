@@ -252,7 +252,7 @@
     K.toast('📎 Прикреплено файлов: ' + arr.length);
   }
 
-  /* =========================================================
+/* =========================================================
      3. СИСТЕМНЫЙ ПРОМПТ, GROQ API И ПАРСЕР
      ========================================================= */
   function buildSystemPrompt(writeSpaceId) {
@@ -273,12 +273,14 @@
     return [
       'Ты — «Хранитель», персональная ИИ-память и умный помощник. Сегодня: ' + K.todayISO() + '. Активное пространство: ' + targetSp.name + '.',
       'ОБЯЗАТЕЛЬНЫЙ ФОРМАТ ОТВЕТА:',
-      '1) СНАЧАЛА напиши 2–3 коротких живых предложения на русском (обычным текстом, БЕЗ JSON и БЕЗ тегов). Никогда не начинай ответ с <hranitel_data>.',
-      '2) ВЫБОР ACTION: если просят рецепт, план, инструкцию или цель по шагам — ВСЕГДА ставь "action":"quest" (никогда не ставь "chat", если заполняешь steps!). Для дат и ДР — "action":"reminder". Для файлов/конспектов — "action":"note". Для уточнения текущего квеста — "update_quest" или "update_step".',
-      '3) КОМПАКТНОСТЬ JSON: делай 3–6 лаконичных шагов; в "substeps" максимум 6 коротких пунктов; поле "reminder" добавляй только при action:"reminder".',
-      '4) ТАЙМЕРЫ: если шаг длится по времени (варить 20 мин, жарить 5 мин), пиши число минут в "timerMin".',
-      '5) В самом конце строго внутри <hranitel_data>...</hranitel_data> (без ```json) верни валидный компактный JSON:',
-      '{"action":"quest|update_quest|update_step|reminder|note|chat","title":"Коротко до 48 симв.","category":"Личное|Семья|Работа|Учёба","deadline":"Сегодня","summary":"Суть в 1 предложении","tags":["тег1","тег2"],"steps":[{"text":"Шаг с глагола","details":"Короткая инструкция","timerMin":0,"substeps":["Пункт 1","Пункт 2"]}],"questions":["Быстрый ответ 1","Быстрый ответ 2"]}',
+      '1) СНАЧАЛА напиши 1–3 коротких живых предложения на русском (обычным текстом, БЕЗ JSON и БЕЗ тегов).',
+      '2) ВЫБОР ACTION:',
+      '   - Просят добавить в календарь, напомнить, поставить дату или время (например «в календарь на 21:00», «напомни завтра») → ВСЕГДА ставь "action":"reminder" и заполняй объект "reminder":{"title":"Короткая суть из контекста","date":"YYYY-MM-DD","time":"HH:MM","warnDays":1}. Если указано только время без дня — ставь сегодняшнюю дату ' + K.todayISO() + ' и warnDays:0.',
+      '   - Просят рецепт, план или цель по шагам → ставь "action":"quest" (3–6 шагов, до 6 substeps, timerMin для времени).',
+      '   - Прикрепили файл/конспект → "action":"note". Уточнение текущего квеста → "update_quest" или "update_step".',
+      '3) В самом конце строго внутри <hranitel_data>...</hranitel_data> (без ```json) верни компактный JSON:',
+      '{"action":"quest|update_quest|update_step|reminder|note|chat","title":"Коротко до 48 симв.","category":"Личное|Семья|Работа|Учёба","deadline":"Сегодня","summary":"Суть в 1 предложении","tags":["тег1"],"reminder":{"title":"Название события","date":"' + K.todayISO() + '","time":"21:00","warnDays":0},"steps":[{"text":"Шаг","details":"Инструкция","timerMin":0,"substeps":["Пункт 1"]}],"questions":["Быстрый ответ 1"]}',
+      'Поле "reminder" заполняй только при action:"reminder" (иначе передавай null). Поле "steps" оставляй [] при action:"reminder" или "chat".',
       mem.length ? ('\nКОНТЕКСТ:\n' + mem.join('\n\n')) : ''
     ].join('\n');
   }
@@ -310,6 +312,43 @@
       : '';
     if (!raw) throw new Error('Пустой ответ от Groq');
     return raw;
+  }
+
+  function normalizeReminderDate(rawDate, fallbackText) {
+    var dStr = String(rawDate || '').trim();
+    if (/^\d{4}-\d{2}-\d{2}$/.test(dStr)) return dStr;
+
+    var ruFull = dStr.match(/^(\d{1,2})\.(\d{1,2})\.(\d{4})$/);
+    if (ruFull) {
+      return ruFull[3] + '-' + ruFull[2].padStart(2, '0') + '-' + ruFull[1].padStart(2, '0');
+    }
+
+    var text = (dStr + ' ' + String(fallbackText || '')).toLowerCase();
+    if (/послезавтра/.test(text)) return K.todayISO(2);
+    if (/завтра/.test(text)) return K.todayISO(1);
+    var inDays = text.match(/через\s+(\d{1,2})\s*д/);
+    if (inDays) return K.todayISO(parseInt(inDays[1], 10));
+
+    var isoInText = text.match(/\b(\d{4}-\d{2}-\d{2})\b/);
+    if (isoInText) return isoInText[1];
+
+    var ruDate = text.match(/(?:^|[^0-9вн]\s)(\d{1,2})\.(\d{1,2})\.(\d{4})\b/);
+    if (ruDate) {
+      return ruDate[3] + '-' + ruDate[2].padStart(2, '0') + '-' + ruDate[1].padStart(2, '0');
+    }
+
+    return K.todayISO(0);
+  }
+
+  function extractReminderTime(rawTime, fallbackText) {
+    var check = function (src) {
+      var m = String(src || '').match(/\b([01]?\d|2[0-3])[:.]([0-5]\d)\b/);
+      if (m) return m[1].padStart(2, '0') + ':' + m[2];
+      var hOnly = String(src || '').match(/(?:в|на)\s+([01]?\d|2[0-3])\s*(?:час|ч\b|$)/i);
+      if (hOnly) return hOnly[1].padStart(2, '0') + ':00';
+      return '';
+    };
+    return check(rawTime) || check(fallbackText) || '10:00';
   }
 
   function extractCompleteObjects(arrText) {
@@ -357,18 +396,45 @@
     var recoveredSteps = stepsIdx !== -1 ? extractCompleteObjects(txt.slice(stepsIdx)) : [];
     var recoveredTitle = pickStr('title');
     var recoveredSummary = pickStr('summary');
+    var recoveredDate = pickStr('date');
+    var recoveredTime = pickStr('time');
 
-    if (!recoveredTitle && !recoveredSummary && !recoveredSteps.length) return null;
+    if (!recoveredTitle && !recoveredSummary && !recoveredSteps.length && !recoveredDate) return null;
     return {
-      action: pickStr('action') || (recoveredSteps.length ? 'quest' : 'chat'),
+      action: pickStr('action') || (recoveredDate ? 'reminder' : (recoveredSteps.length ? 'quest' : 'chat')),
       title: recoveredTitle,
       category: pickStr('category'),
       deadline: pickStr('deadline'),
       summary: recoveredSummary,
       tags: [],
-      reminder: null,
+      reminder: (recoveredDate || recoveredTime) ? { title: recoveredTitle, date: recoveredDate, time: recoveredTime, warnDays: 1 } : null,
       steps: recoveredSteps,
       questions: []
+    };
+  }
+
+  function buildSafeReminder(rawRem, title, userText, displayText) {
+    var combined = String(userText || '') + ' ' + String(displayText || '');
+    var rDate = normalizeReminderDate(rawRem && rawRem.date, combined);
+    var rTime = extractReminderTime(rawRem && rawRem.time, combined);
+    var rawTitle = String((rawRem && rawRem.title) || title || '').trim();
+    if (!rawTitle || /^(в\s+календар|добавь|напомни)/i.test(rawTitle)) {
+      rawTitle = String(displayText || userText || 'Напоминание')
+        .replace(/^(не забудь(те)?|напоминаю|добавил(а)? в календарь|поставил(а)? напоминание)[,:]?\s*/i, '')
+        .replace(/^(сегодня|завтра|послезавтра)\s*/i, '')
+        .replace(/^(в|на)\s*\d{1,2}[:.]\d{2}\s*/i, '')
+        .split(/[—–.!?\n]/)[0]
+        .trim();
+    }
+    var defaultWarn = rDate === K.todayISO(0) ? 0 : 3;
+    var warn = (rawRem && rawRem.warnDays != null && !isNaN(Number(rawRem.warnDays)))
+      ? Number(rawRem.warnDays)
+      : defaultWarn;
+    return {
+      title: (rawTitle || 'Событие в календаре').slice(0, 56),
+      date: rDate,
+      time: rTime,
+      warnDays: warn
     };
   }
 
@@ -397,7 +463,9 @@
       }
     }
 
+    var userAskedCalendar = /(календар|напомн)/i.test(String(userText || ''));
     var p = dataChunk ? tryParseOrRecoverJson(dataChunk) : null;
+
     if (p && typeof p === 'object') {
       var steps = normSteps(p.steps || []);
       var allowed = ['quest', 'update_quest', 'update_step', 'reminder', 'note', 'chat'];
@@ -405,7 +473,9 @@
         ? String(p.action).toLowerCase()
         : (steps.length ? 'quest' : 'chat');
 
-      if (steps.length && act === 'chat') {
+      if (userAskedCalendar && act === 'chat' && !steps.length) {
+        act = 'reminder';
+      } else if (steps.length && act === 'chat') {
         act = stepContext ? 'update_step' : 'quest';
       }
 
@@ -415,20 +485,23 @@
         ? ('Готово! Собрал квест «' + title + '» (' + steps.length + ' шагов) и добавил его в раздел Квесты.')
         : 'Готово! Информация обработана.');
 
-      var hasValidReminder = p.reminder && p.reminder.date && /^\d{4}-\d{2}-\d{2}$/.test(String(p.reminder.date));
+      var remObj = (act === 'reminder' || (p.reminder && p.reminder.date))
+        ? buildSafeReminder(p.reminder, title, userText, safeDisplay)
+        : null;
+      if (remObj && act === 'chat') act = 'reminder';
 
       return {
         displayText: safeDisplay,
         meta: {
           action: act,
-          title: title,
+          title: remObj ? remObj.title : title,
           category: String(p.category || '').trim(),
           deadline: String(p.deadline || '').trim(),
           summary: summary || safeDisplay.slice(0, 200),
           tags: Array.isArray(p.tags) && p.tags.length
             ? p.tags.map(function (t) { return String(t).replace(/^#/, '').trim(); }).filter(Boolean).slice(0, 5)
             : ['Хранитель'],
-          reminder: hasValidReminder ? p.reminder : null,
+          reminder: remObj,
           steps: steps.slice(0, 10),
           questions: Array.isArray(p.questions) ? p.questions.map(String).filter(Boolean).slice(0, 3) : []
         }
@@ -437,6 +510,24 @@
 
     var fallbackText = display.replace(/<hranitel_data>[\s\S]*$/gi, '').trim() ||
       'Ответ ИИ оборвался на полуслове. Попробуйте отправить запрос чуть короче.';
+
+    if (userAskedCalendar) {
+      var fbRem = buildSafeReminder(null, '', userText, fallbackText);
+      return {
+        displayText: fallbackText,
+        meta: {
+          action: 'reminder',
+          title: fbRem.title,
+          category: '',
+          deadline: K.fmtDateShort(fbRem.date),
+          summary: fallbackText.slice(0, 200),
+          tags: ['Календарь'],
+          reminder: fbRem,
+          steps: [],
+          questions: []
+        }
+      };
+    }
 
     return {
       displayText: fallbackText,
@@ -453,7 +544,6 @@
       }
     };
   }
-
   /* ================= АВТОНОМНЫЙ ДЕМО-РЕЖИМ ================= */
   function buildDemoReply(userText, curFiles) {
     if (stepContext) {
