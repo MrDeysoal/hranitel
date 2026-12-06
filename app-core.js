@@ -641,10 +641,20 @@
       if (e.target.closest('[data-close-modal]')) { closeAllModals(); return; }
       if (e.target.classList && e.target.classList.contains('khr-modal-backdrop')) { closeAllModals(); return; }
 
+    if (e.target.closest('[data-open-profile]')) {
+        closeAllModals();
+        openProfileModal();
+        return;
+      }
+      if (e.target.closest('[data-open-ai]')) {
+        closeAllModals();
+        if ($('sel-ai-mode')) $('sel-ai-mode').value = state.aiMode || 'groq';
+        if ($('ai-test-result')) $('ai-test-result').textContent = 'Нажмите, чтобы проверить сервер Groq';
+        openModal('modal-ai');
+        return;
+      }
       if (e.target.closest('[data-open-settings]')) {
         closeAllModals();
-        if ($('inp-set-name')) $('inp-set-name').value = state.userName || 'Хранитель';
-        if ($('sel-set-mode')) $('sel-set-mode').value = state.aiMode || 'groq';
         openModal('modal-settings');
         return;
       }
@@ -752,16 +762,104 @@
       };
     }
 
-    if ($('form-settings')) {
-      $('form-settings').onsubmit = function (e) {
+   function openProfileModal() {
+      var info = getLevelInfo(state.xp);
+      var name = state.userName || 'Хранитель';
+      if ($('prof-avatar')) $('prof-avatar').textContent = name.trim().charAt(0).toUpperCase() || 'Х';
+      if ($('prof-lvl-title')) $('prof-lvl-title').textContent = 'Уровень ' + info.level + ' · ' + info.rank;
+      if ($('prof-xp-sub')) $('prof-xp-sub').textContent = info.current + ' / ' + info.need + ' XP (всего ' + state.xp + ' XP)';
+      if ($('prof-xp-bar')) $('prof-xp-bar').innerHTML = renderEnergyBarHTML(info.current, info.need, { small: true, hideLabel: true });
+      if ($('inp-prof-name')) $('inp-prof-name').value = name;
+
+      var doneQuests = state.quests.filter(function (q) { return q.steps.length && q.steps.every(function (s) { return s.done; }); }).length;
+      var doneSteps = state.quests.reduce(function (acc, q) { return acc + q.steps.filter(function (s) { return s.done; }).length; }, 0);
+      if ($('prof-stats')) {
+        $('prof-stats').innerHTML =
+          '<div><div class="text-base font-bold">' + doneQuests + '</div><div class="text-[11px]" style="color:var(--ink-muted);">Квестов</div></div>' +
+          '<div><div class="text-base font-bold">' + doneSteps + '</div><div class="text-[11px]" style="color:var(--ink-muted);">Шагов</div></div>' +
+          '<div><div class="text-base font-bold">' + state.notes.length + '</div><div class="text-[11px]" style="color:var(--ink-muted);">Заметок</div></div>';
+      }
+
+      var ranks = [
+        { min: 1, name: 'Новичок (1–2)' },
+        { min: 3, name: 'Следопыт (3–5)' },
+        { min: 6, name: 'Страж (6–9)' },
+        { min: 10, name: 'Хранитель (10–14)' },
+        { min: 15, name: 'Архитектор (15+)' }
+      ];
+      if ($('prof-ranks-list')) {
+        $('prof-ranks-list').innerHTML = ranks.map(function (r) {
+          var unlocked = info.level >= r.min;
+          var st = unlocked ? 'border-color:var(--border-strong);color:var(--accent-light);' : 'opacity:0.45;';
+          return '<span class="khr-pill !py-0.5 text-[11px]" style="' + st + '">' + (unlocked ? '✓ ' : '') + r.name + '</span>';
+        }).join('');
+      }
+      openModal('modal-profile');
+    }
+
+    if ($('btn-mobile-lvl')) $('btn-mobile-lvl').onclick = openProfileModal;
+
+    if ($('form-profile')) {
+      $('form-profile').onsubmit = function (e) {
         e.preventDefault();
-        state.userName = $('inp-set-name').value.trim() || 'Хранитель';
-        state.aiMode = $('sel-set-mode').value === 'demo' ? 'demo' : 'groq';
+        state.userName = $('inp-prof-name').value.trim() || 'Хранитель';
         save();
         renderProfileAndXp();
+        closeAllModals();
+        toast('Профиль обновлён ✓');
+      };
+    }
+
+    if ($('form-ai')) {
+      $('form-ai').onsubmit = function (e) {
+        e.preventDefault();
+        state.aiMode = $('sel-ai-mode').value === 'demo' ? 'demo' : 'groq';
+        save();
         updateBadges();
         closeAllModals();
-        toast('Настройки сохранены ✓');
+        toast(state.aiMode === 'groq' ? '🤖 Включён Groq ИИ' : '✨ Включён автономный Демо-режим');
+      };
+    }
+
+    if ($('btn-test-ai')) {
+      $('btn-test-ai').onclick = async function () {
+        var out = $('ai-test-result');
+        if (out) out.textContent = 'Проверяю /api/chat…';
+        try {
+          var res = await fetch('/api/chat', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ max_tokens: 16, messages: [{ role: 'user', content: 'Ответь одним словом: ОК' }] })
+          });
+          if (res.ok) {
+            if (out) out.textContent = '✅ Groq ИИ отвечает стабильно';
+          } else {
+            if (out) out.textContent = '⚠️ Сервер вернул HTTP ' + res.status;
+          }
+        } catch (err) {
+          if (out) out.textContent = '❌ Нет связи с /api/chat (переключитесь на Демо)';
+        }
+      };
+    }
+
+    if ($('btn-set-notif')) {
+      $('btn-set-notif').onclick = function () {
+        if (!('Notification' in window)) return toast('Браузер не поддерживает уведомления', 'danger');
+        Notification.requestPermission().then(function (p) {
+          toast(p === 'granted' ? '🔔 Уведомления включены!' : 'Уведомления отклонены');
+        });
+      };
+    }
+
+    if ($('btn-export-backup')) {
+      $('btn-export-backup').onclick = function () {
+        var blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+        var a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = 'hranitel-backup-' + todayISO() + '.json';
+        a.click();
+        URL.revokeObjectURL(a.href);
+        toast('💾 Резервная копия сохранена');
       };
     }
 
