@@ -26,7 +26,7 @@
 
   function getWriteSpaceId() {
     if (K.state.activeSpaceId && K.state.activeSpaceId !== 'all') return K.state.activeSpaceId;
-    if ($('chat-target-space') && $('chat-target-space').value) return$('chat-target-space').value;
+    if ($('chat-target-space') && $('chat-target-space').value) return $('chat-target-space').value;
     return 'personal';
   }
 
