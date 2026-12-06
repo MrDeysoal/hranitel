@@ -1,6 +1,7 @@
 /* =========================================================
    ХРАНИТЕЛЬ — Ядро (app-core.js)
-   Хранилище, Уровни/XP, Темы, Пространства, Таймеры, Файлы
+   Хранилище + автолечение данных, Уровни/XP, Темы,
+   Пространства, Таймеры, Файлы, Навигация
    ========================================================= */
 (function () {
   'use strict';
@@ -41,8 +42,8 @@
 
   function fmtDateShort(isoDate) {
     if (!isoDate) return '';
-    var p = isoDate.split('-');
-    return p.length === 3 ? (p[2] + '.' + p[1]) : isoDate;
+    var p = String(isoDate).split('-');
+    return p.length === 3 ? (p[2] + '.' + p[1]) : String(isoDate);
   }
 
   function parseTimerMinutes(text) {
@@ -63,7 +64,7 @@
     return String(m).padStart(2, '0') + ':' + String(s).padStart(2, '0');
   }
 
-  /* ================= ДЕФОЛТНЫЕ ДАННЫЕ ================= */
+  /* ================= ДЕФОЛТНЫЕ ДАННЫЕ И АВТОЛЕЧЕНИЕ ================= */
   function createDefaultState() {
     return {
       userName: 'Хранитель',
@@ -159,13 +160,88 @@
     };
   }
 
+  function sanitizeState(st) {
+    var def = createDefaultState();
+    if (!st || typeof st !== 'object') return def;
+
+    if (!Array.isArray(st.spaces) || !st.spaces.length) st.spaces = def.spaces;
+    st.spaces = st.spaces.filter(function (s) { return s && s.id && s.name; }).map(function (s) {
+      return { id: String(s.id), name: String(s.name), icon: String(s.icon || '✨'), members: Array.isArray(s.members) && s.members.length ? s.members : ['Вы'] };
+    });
+    if (!st.spaces.length) st.spaces = def.spaces;
+
+    if (!st.activeSpaceId || (st.activeSpaceId !== 'all' && !st.spaces.some(function (s) { return s.id === st.activeSpaceId; }))) {
+      st.activeSpaceId = 'all';
+    }
+
+    st.quests = (Array.isArray(st.quests) ? st.quests : []).filter(function (q) { return q && typeof q === 'object'; }).map(function (q) {
+      q.id = q.id || uid('q');
+      q.title = String(q.title || 'Квест');
+      q.spaceId = q.spaceId || 'personal';
+      q.steps = (Array.isArray(q.steps) ? q.steps : []).filter(function (s) { return s && typeof s === 'object'; }).map(function (s) {
+        s.id = s.id || uid('st');
+        s.text = String(s.text || '');
+        s.done = !!s.done;
+        s.substeps = Array.isArray(s.substeps) ? s.substeps : [];
+        s.timerMin = Number(s.timerMin || 0) || 0;
+        return s;
+      });
+      return q;
+    });
+
+    st.reminders = (Array.isArray(st.reminders) ? st.reminders : []).filter(function (r) { return r && typeof r === 'object'; }).map(function (r) {
+      r.id = r.id || uid('r');
+      r.title = String(r.title || 'Событие');
+      r.date = String(r.date || todayISO());
+      r.time = String(r.time || '10:00');
+      r.spaceId = r.spaceId || 'personal';
+      return r;
+    });
+
+    st.notes = (Array.isArray(st.notes) ? st.notes : []).filter(function (n) { return n && typeof n === 'object'; }).map(function (n) {
+      n.id = n.id || uid('n');
+      n.title = String(n.title || 'Заметка');
+      n.summary = String(n.summary || '');
+      n.spaceId = n.spaceId || 'personal';
+      n.tags = Array.isArray(n.tags) ? n.tags : [];
+      return n;
+    });
+
+    st.manualLinks = (Array.isArray(st.manualLinks) ? st.manualLinks : []).filter(function (l) {
+      return l && typeof l === 'object' && l.from && l.to;
+    });
+
+    st.chat = (Array.isArray(st.chat) ? st.chat : []).filter(function (m) {
+      return m && typeof m === 'object' && typeof m.role === 'string';
+    }).map(function (m) {
+      m.id = m.id || uid('m');
+      m.spaceId = m.spaceId || 'personal';
+      if (m.role === 'bot') m.displayText = String(m.displayText || m.text || '');
+      else m.text = String(m.text || m.displayText || '');
+      if (m.files && !Array.isArray(m.files)) m.files = [];
+      if (m.questions && !Array.isArray(m.questions)) m.questions = [];
+      return m;
+    });
+
+    st.history = (Array.isArray(st.history) ? st.history : []).filter(function (h) {
+      return h && typeof h === 'object';
+    }).map(function (h) {
+      h.id = h.id || uid('h');
+      h.spaceId = h.spaceId || 'personal';
+      h.query = String(h.query || '');
+      h.reply = String(h.reply || '');
+      return h;
+    });
+
+    return st;
+  }
+
   function loadState() {
     try {
       var raw = localStorage.getItem(STORAGE_KEY);
       if (!raw) return createDefaultState();
       var parsed = JSON.parse(raw);
-      var def = createDefaultState();
-      return Object.assign(def, parsed);
+      return sanitizeState(Object.assign(createDefaultState(), parsed));
     } catch (e) {
       return createDefaultState();
     }
@@ -257,7 +333,7 @@
     }
   }
 
-  /* ================= ВЫСОКОКОНТРАСТНАЯ ШКАЛА (ВАРИАНТ 2) ================= */
+  /* ================= ВЫСОКОКОНТРАСТНАЯ ШКАЛА ================= */
   function renderEnergyBarHTML(done, total, opts) {
     opts = opts || {};
     var t = Math.max(0, Number(total) || 0);
@@ -298,7 +374,7 @@
       el.style.transform = 'translateY(6px)';
       el.style.transition = 'all 250ms ease';
       setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 260);
-    }, 3200);
+    }, 3400);
   }
 
   function playChime(isLevelUp) {
@@ -323,7 +399,7 @@
     } catch (e) {}
   }
 
-  /* ================= ТЕМА (ТЁМНАЯ / СВЕТЛАЯ) ================= */
+  /* ================= ТЕМА ================= */
   function applyTheme(theme) {
     state.theme = theme === 'light' ? 'light' : 'dark';
     document.documentElement.setAttribute('data-theme', state.theme);
@@ -334,18 +410,28 @@
     document.querySelectorAll('.theme-label').forEach(function (el) {
       el.textContent = state.theme === 'dark' ? 'Светлая' : 'Тёмная';
     });
-    if (activeTab === 'graph' && renderers.graph) renderers.graph();
+    if (activeTab === 'graph' && renderers.graph) {
+      try { renderers.graph(); } catch (e) {}
+    }
   }
 
   function toggleTheme() {
     applyTheme(state.theme === 'dark' ? 'light' : 'dark');
   }
 
-  /* ================= ПРОСТРАНСТВА И ИКОНКИ ГРУПП ================= */
+  /* ================= ПРОСТРАНСТВА ================= */
   function getSpace(spaceId) {
     if (!spaceId || spaceId === 'all') return { id: 'all', name: 'Все пространства', icon: '🌐', members: ['Вы'] };
     var found = state.spaces.find(function (s) { return s.id === spaceId; });
     return found || state.spaces[0] || { id: 'personal', name: 'Личное', icon: '👤', members: ['Вы'] };
+  }
+
+  function safeRun(name, fn) {
+    if (typeof fn !== 'function') return;
+    try { fn(); } catch (err) {
+      console.error('Khr error in ' + name + ':', err);
+      toast('Ошибка (' + name + '): ' + (err && err.message ? err.message : 'сбой'), 'danger');
+    }
   }
 
   function setActiveSpace(spaceId) {
@@ -353,9 +439,9 @@
     save();
     renderSpacesUI();
     updateBadges();
-    if (renderers[activeTab]) renderers[activeTab]();
-    if (renderers.home) renderers.home();
-    if (renderers.chat && activeTab !== 'chat') renderers.chat();
+    safeRun(activeTab, renderers[activeTab]);
+    if (activeTab !== 'home') safeRun('home', renderers.home);
+    if (activeTab !== 'chat') safeRun('chat', renderers.chat);
   }
 
   function renderSpacesUI() {
@@ -399,9 +485,12 @@
     ['chat-target-space', 'sel-ev-space', 'sel-q-space', 'sel-n-space'].forEach(function (id) {
       var sel = $(id);
       if (!sel) return;
+      var prev = sel.value;
       sel.innerHTML = optsHtml;
       if (state.activeSpaceId !== 'all' && state.spaces.some(function (s) { return s.id === state.activeSpaceId; })) {
         sel.value = state.activeSpaceId;
+      } else if (prev && state.spaces.some(function (s) { return s.id === prev; })) {
+        sel.value = prev;
       }
     });
 
@@ -437,7 +526,7 @@
     }).join('');
   }
 
-  /* ================= ЖИВЫЕ ТАЙМЕРЫ (СОХРАНЯЮТСЯ ПРИ F5) ================= */
+  /* ================= ЖИВЫЕ ТАЙМЕРЫ ================= */
   function ensureTimerBarHost() {
     var existing = $('khr-timers-bar');
     if (existing) return existing;
@@ -531,7 +620,7 @@
     } catch (e) {}
   }
 
-  /* ================= ЧТЕНИЕ ФАЙЛОВ (.txt, .md, .docx, .pdf) ================= */
+  /* ================= ЧТЕНИЕ ФАЙЛОВ ================= */
   async function readSingleFile(file) {
     var ext = (file.name.split('.').pop() || '').toLowerCase();
     try {
@@ -571,18 +660,25 @@
     history: 'ЖУРНАЛ / ИСТОРИЯ ЗАПРОСОВ'
   };
 
-function updateBadges() {
+  function updateBadges() {
     var inSp = function (spId) {
-      return state.activeSpaceId === 'all' || (spId || 'personal') === state.activeSpaceId;
+      return !state.activeSpaceId || state.activeSpaceId === 'all' || (spId || 'personal') === state.activeSpaceId;
     };
-    var activeQuests = state.quests.filter(function (q) {
-      return inSp(q.spaceId) && !(q.steps.length && q.steps.every(function (s) { return s.done; }));
+    var quests = Array.isArray(state.quests) ? state.quests : [];
+    var reminders = Array.isArray(state.reminders) ? state.reminders : [];
+    var notes = Array.isArray(state.notes) ? state.notes : [];
+    var chat = Array.isArray(state.chat) ? state.chat : [];
+    var history = Array.isArray(state.history) ? state.history : [];
+
+    var activeQuests = quests.filter(function (q) {
+      var st = Array.isArray(q.steps) ? q.steps : [];
+      return inSp(q.spaceId) && !(st.length && st.every(function (s) { return s.done; }));
     }).length;
-    var activeRem = state.reminders.filter(function (r) { return inSp(r.spaceId) && !r.done; }).length;
-    var scopedNotes = state.notes.filter(function (n) { return inSp(n.spaceId); }).length;
-    var scopedQuestsAll = state.quests.filter(function (q) { return inSp(q.spaceId); }).length;
-    var scopedChatCount = state.chat.filter(function (m) { return inSp(m.spaceId); }).length;
-    var scopedHistCount = state.history.filter(function (h) { return inSp(h.spaceId); }).length;
+    var activeRem = reminders.filter(function (r) { return inSp(r.spaceId) && !r.done; }).length;
+    var scopedNotes = notes.filter(function (n) { return inSp(n.spaceId); }).length;
+    var scopedQuestsAll = quests.filter(function (q) { return inSp(q.spaceId); }).length;
+    var scopedChatCount = chat.filter(function (m) { return inSp(m.spaceId); }).length;
+    var scopedHistCount = history.filter(function (h) { return inSp(h.spaceId); }).length;
 
     if ($('badge-chat')) $('badge-chat').textContent = scopedChatCount;
     if ($('badge-quests')) $('badge-quests').textContent = activeQuests;
@@ -595,6 +691,7 @@ function updateBadges() {
       $('ai-status-label').textContent = state.aiMode === 'groq' ? 'Groq ИИ' : 'Демо-режим';
     }
   }
+
   function go(tab) {
     if (!SUBTITLES[tab]) tab = 'home';
     activeTab = tab;
@@ -606,8 +703,8 @@ function updateBadges() {
       btn.classList.toggle('is-active', btn.dataset.nav === tab);
     });
     if ($('page-subtitle')) $('page-subtitle').textContent = SUBTITLES[tab];
-    updateBadges();
-    if (renderers[tab]) renderers[tab]();
+    safeRun('updateBadges', updateBadges);
+    safeRun(tab, renderers[tab]);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
@@ -741,7 +838,7 @@ function updateBadges() {
         state.spaces = state.spaces.filter(function (x) { return x.id !== delId; });
         if (state.activeSpaceId === delId) state.activeSpaceId = 'all';
         save(); renderSpacesUI();
-        if (renderers[activeTab]) renderers[activeTab]();
+        safeRun(activeTab, renderers[activeTab]);
         toast('Пространство удалено');
       }
     });
@@ -771,7 +868,7 @@ function updateBadges() {
           toast('Создано пространство ' + icon + ' ' + name);
         }
         save(); resetSpaceForm(); renderSpacesUI();
-        if (renderers[activeTab]) renderers[activeTab]();
+        safeRun(activeTab, renderers[activeTab]);
       };
     }
 
@@ -873,7 +970,7 @@ function updateBadges() {
     daysDiff: daysDiff,
     fmtDateShort: fmtDateShort,
     parseTimerMinutes: parseTimerMinutes,
-    state: state,
+    get state() { return state; },
     save: save,
     addXp: addXp,
     getLevelInfo: getLevelInfo,
@@ -895,8 +992,8 @@ function updateBadges() {
       renderProfileAndXp();
       renderSpacesUI();
       updateBadges();
-      if (renderers[activeTab]) renderers[activeTab]();
-      if (renderers.home && activeTab !== 'home') renderers.home();
+      safeRun(activeTab, renderers[activeTab]);
+      if (activeTab !== 'home') safeRun('home', renderers.home);
     }
   };
 
