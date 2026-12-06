@@ -1,6 +1,6 @@
 /* =========================================================
    ХРАНИТЕЛЬ — Ядро (app-core.js)
-   Хранилище + автолечение данных, Уровни/XP, Темы,
+   Чистый старт без демо-задач, Уровни/XP, Темы,
    Пространства, Таймеры, Файлы, Навигация
    ========================================================= */
 (function () {
@@ -8,6 +8,11 @@
 
   var STORAGE_KEY = 'hranitel_v3_state';
   var TIMERS_KEY = 'hranitel_v3_timers';
+
+  var DEMO_QUEST_IDS = ['q_proto', 'q_shop', 'q_cook'];
+  var DEMO_REMINDER_IDS = ['r_1', 'r_2'];
+  var DEMO_NOTE_IDS = ['n_arch'];
+  var DEMO_LINK_IDS = ['l_1'];
 
   var $ = function (id) { return document.getElementById(id); };
 
@@ -64,97 +69,24 @@
     return String(m).padStart(2, '0') + ':' + String(s).padStart(2, '0');
   }
 
-  /* ================= ДЕФОЛТНЫЕ ДАННЫЕ И АВТОЛЕЧЕНИЕ ================= */
+  /* ================= ЧИСТЫЙ СТАРТ И АВТООЧИСТКА ДЕМО ================= */
   function createDefaultState() {
     return {
       userName: 'Хранитель',
       theme: 'dark',
       aiMode: 'groq',
-      xp: 65,
+      xp: 0,
       activeSpaceId: 'all',
       spaces: [
         { id: 'personal', name: 'Личное', icon: '👤', members: ['Вы'] },
-        { id: 'family', name: 'Семья', icon: '🏠', members: ['Вы', 'Мама', 'Папа'] },
-        { id: 'work', name: 'Работа', icon: '💼', members: ['Вы', 'Павел', 'Ольга'] },
+        { id: 'family', name: 'Семья', icon: '🏠', members: ['Вы'] },
+        { id: 'work', name: 'Работа', icon: '💼', members: ['Вы'] },
         { id: 'study', name: 'Учёба', icon: '🎓', members: ['Вы'] }
       ],
-      quests: [
-        {
-          id: 'q_proto',
-          title: 'Запустить прототип «Хранитель» на пилоте',
-          spaceId: 'work',
-          tier: 'hard',
-          xpBonus: 120,
-          rewardClaimed: false,
-          deadline: 'До пятницы',
-          createdAt: todayISO(),
-          steps: [
-            { id: 's_p1', text: 'Собрать заметки и цели для показа', done: true, xpGiven: true, detail: 'Подготовить 2–3 живых сценария: рецепт с таймерами, семейный список и рабочий проект.', substeps: [
-              { id: 'ss_p1', text: 'Проверить работу Groq ИИ и Демо-режима', done: true },
-              { id: 'ss_p2', text: 'Проверить тёмную и светлую темы', done: true }
-            ], timerMin: 0, doneBy: 'Вы' },
-            { id: 's_p2', text: 'Настроить фиолетовый дизайн и шкалы XP', done: true, xpGiven: true, detail: 'Включить высококонтрастные шкалы прогресса с засечками и иконки пространств.', substeps: [], timerMin: 0, doneBy: 'Вы' },
-            { id: 's_p3', text: 'Протестировать сайт на телефоне (15 мин)', done: false, xpGiven: false, detail: 'Открыть ссылку со смартфона и проверить нижнюю панель, чат и квесты.', substeps: [], timerMin: 15, doneBy: '' },
-            { id: 's_p4', text: 'Отправить ссылку фокус-группе и собрать отзывы', done: false, xpGiven: false, detail: 'Попросить 5–10 человек создать свой квест и отметить, что понравилось.', substeps: [], timerMin: 0, doneBy: '' }
-          ]
-        },
-        {
-          id: 'q_shop',
-          title: 'Закупка продуктов на неделю',
-          spaceId: 'family',
-          tier: 'easy',
-          xpBonus: 30,
-          rewardClaimed: false,
-          deadline: 'До 20:00',
-          createdAt: todayISO(),
-          steps: [
-            { id: 's_s1', text: 'Купить базовые продукты (молоко, яйца, хлеб)', done: true, xpGiven: true, detail: 'Отмечайте купленное, чтобы вся семья сразу видела статус.', substeps: [
-              { id: 'ss_s1', text: 'Молоко 2.5% — 2 л', done: true },
-              { id: 'ss_s2', text: 'Яйца С1 — 1 десяток', done: true },
-              { id: 'ss_s3', text: 'Хлеб цельнозерновой — 1 шт', done: false }
-            ], timerMin: 0, doneBy: 'Мама' },
-            { id: 's_s2', text: 'Взять свежие овощи и зелень для салата', done: false, xpGiven: false, detail: 'Огурцы 500 г, помидоры 500 г, укроп и салат.', substeps: [], timerMin: 0, doneBy: '' },
-            { id: 's_s3', text: 'Купить куриные бёдра (1 кг) и рис (500 г)', done: false, xpGiven: false, detail: 'Понадобятся для ужина на 4 порции.', substeps: [], timerMin: 0, doneBy: '' }
-          ]
-        },
-        {
-          id: 'q_cook',
-          title: 'Куриные бёдра в маринаде с рисом (4 порции)',
-          spaceId: 'personal',
-          tier: 'medium',
-          xpBonus: 70,
-          rewardClaimed: false,
-          deadline: 'Сегодня',
-          createdAt: todayISO(),
-          steps: [
-            { id: 's_c1', text: 'Подготовить ингредиенты на 4 порции', done: true, xpGiven: true, detail: 'Соберите всё заранее на столе, чтобы не отвлекаться в процессе.', substeps: [
-              { id: 'ss_c1', text: 'Куриные бёдра — 800 г', done: true },
-              { id: 'ss_c2', text: 'Рис длиннозёрный — 300 г', done: true },
-              { id: 'ss_c3', text: 'Соевый соус 3 ст. л., чеснок 3 зубчика, паприка', done: true }
-            ], timerMin: 0, doneBy: 'Вы' },
-            { id: 's_c2', text: 'Замариновать бёдра (30 мин)', done: false, xpGiven: false, detail: 'Смешайте соевый соус, чеснок, паприку и ложку масла. Запустите таймер на 30 минут.', substeps: [], timerMin: 30, doneBy: '' },
-            { id: 's_c3', text: 'Варить рис под крышкой (15 мин)', done: false, xpGiven: false, detail: 'Промойте рис до прозрачной воды, залейте водой 1:1.5 и варите на слабом огне.', substeps: [], timerMin: 15, doneBy: '' },
-            { id: 's_c4', text: 'Запечь курицу при 190°C (35 мин)', done: false, xpGiven: false, detail: 'За 5 минут до конца таймера проверьте румяную корочку.', substeps: [], timerMin: 35, doneBy: '' }
-          ]
-        }
-      ],
-      reminders: [
-        { id: 'r_1', title: 'Защита прототипа «Хранитель»', date: todayISO(2), time: '14:00', warnDays: 3, spaceId: 'work', done: false, xpGiven: false },
-        { id: 'r_2', title: 'Поздравить маму с Днём рождения', date: todayISO(5), time: '10:00', warnDays: 3, spaceId: 'family', done: false, xpGiven: false }
-      ],
-      notes: [
-        {
-          id: 'n_arch',
-          title: 'Архитектура ИИ-памяти «Хранитель»',
-          spaceId: 'work',
-          summary: 'Двухконтурная система персональной памяти: семантический граф знаний, пошаговые квесты с таймерами, календарь и общие пространства с геймификацией XP.',
-          tags: ['ИИ', 'Архитектура', 'Прототип'],
-          createdAt: todayISO()
-        }
-      ],
-      manualLinks: [
-        { id: 'l_1', from: 'note:n_arch', to: 'quest:q_proto', label: 'основа проекта' }
-      ],
+      quests: [],
+      reminders: [],
+      notes: [],
+      manualLinks: [],
       chat: [],
       history: []
     };
@@ -174,41 +106,47 @@
       st.activeSpaceId = 'all';
     }
 
-    st.quests = (Array.isArray(st.quests) ? st.quests : []).filter(function (q) { return q && typeof q === 'object'; }).map(function (q) {
-      q.id = q.id || uid('q');
-      q.title = String(q.title || 'Квест');
-      q.spaceId = q.spaceId || 'personal';
-      q.steps = (Array.isArray(q.steps) ? q.steps : []).filter(function (s) { return s && typeof s === 'object'; }).map(function (s) {
-        s.id = s.id || uid('st');
-        s.text = String(s.text || '');
-        s.done = !!s.done;
-        s.substeps = Array.isArray(s.substeps) ? s.substeps : [];
-        s.timerMin = Number(s.timerMin || 0) || 0;
-        return s;
+    st.quests = (Array.isArray(st.quests) ? st.quests : [])
+      .filter(function (q) { return q && typeof q === 'object' && DEMO_QUEST_IDS.indexOf(q.id) === -1; })
+      .map(function (q) {
+        q.id = q.id || uid('q');
+        q.title = String(q.title || 'Квест');
+        q.spaceId = q.spaceId || 'personal';
+        q.steps = (Array.isArray(q.steps) ? q.steps : []).filter(function (s) { return s && typeof s === 'object'; }).map(function (s) {
+          s.id = s.id || uid('st');
+          s.text = String(s.text || '');
+          s.done = !!s.done;
+          s.substeps = Array.isArray(s.substeps) ? s.substeps : [];
+          s.timerMin = Number(s.timerMin || 0) || 0;
+          return s;
+        });
+        return q;
       });
-      return q;
-    });
 
-    st.reminders = (Array.isArray(st.reminders) ? st.reminders : []).filter(function (r) { return r && typeof r === 'object'; }).map(function (r) {
-      r.id = r.id || uid('r');
-      r.title = String(r.title || 'Событие');
-      r.date = String(r.date || todayISO());
-      r.time = String(r.time || '10:00');
-      r.spaceId = r.spaceId || 'personal';
-      return r;
-    });
+    st.reminders = (Array.isArray(st.reminders) ? st.reminders : [])
+      .filter(function (r) { return r && typeof r === 'object' && DEMO_REMINDER_IDS.indexOf(r.id) === -1; })
+      .map(function (r) {
+        r.id = r.id || uid('r');
+        r.title = String(r.title || 'Событие');
+        r.date = String(r.date || todayISO());
+        r.time = String(r.time || '10:00');
+        r.spaceId = r.spaceId || 'personal';
+        return r;
+      });
 
-    st.notes = (Array.isArray(st.notes) ? st.notes : []).filter(function (n) { return n && typeof n === 'object'; }).map(function (n) {
-      n.id = n.id || uid('n');
-      n.title = String(n.title || 'Заметка');
-      n.summary = String(n.summary || '');
-      n.spaceId = n.spaceId || 'personal';
-      n.tags = Array.isArray(n.tags) ? n.tags : [];
-      return n;
-    });
+    st.notes = (Array.isArray(st.notes) ? st.notes : [])
+      .filter(function (n) { return n && typeof n === 'object' && DEMO_NOTE_IDS.indexOf(n.id) === -1; })
+      .map(function (n) {
+        n.id = n.id || uid('n');
+        n.title = String(n.title || 'Заметка');
+        n.summary = String(n.summary || '');
+        n.spaceId = n.spaceId || 'personal';
+        n.tags = Array.isArray(n.tags) ? n.tags : [];
+        return n;
+      });
 
     st.manualLinks = (Array.isArray(st.manualLinks) ? st.manualLinks : []).filter(function (l) {
-      return l && typeof l === 'object' && l.from && l.to;
+      return l && typeof l === 'object' && l.from && l.to && DEMO_LINK_IDS.indexOf(l.id) === -1;
     });
 
     st.chat = (Array.isArray(st.chat) ? st.chat : []).filter(function (m) {
@@ -241,7 +179,9 @@
       var raw = localStorage.getItem(STORAGE_KEY);
       if (!raw) return createDefaultState();
       var parsed = JSON.parse(raw);
-      return sanitizeState(Object.assign(createDefaultState(), parsed));
+      var cleaned = sanitizeState(Object.assign(createDefaultState(), parsed));
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(cleaned)); } catch (e) {}
+      return cleaned;
     } catch (e) {
       return createDefaultState();
     }
@@ -930,7 +870,7 @@
 
     if ($('btn-reset-demo')) {
       $('btn-reset-demo').onclick = function () {
-        if (!confirm('Сбросить все квесты, заметки, календарь и XP к стартовым данным?')) return;
+        if (!confirm('Очистить все квесты, заметки, календарь, чаты и сбросить XP?')) return;
         Object.assign(state, createDefaultState());
         timers = [];
         save(); saveTimers();
@@ -941,7 +881,7 @@
         updateBadges();
         go('home');
         closeAllModals();
-        toast('Стартовые данные восстановлены');
+        toast('Все данные очищены');
       };
     }
 
