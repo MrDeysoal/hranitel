@@ -732,3 +732,27 @@ select option {
 
 .khr-hidden { display: none !important; }
 [hidden] { display: none !important; }
+
+/* Убираем белый фон автозаполнения браузера и включаем тёмную схему контролов */
+:root { color-scheme: dark; }
+[data-theme="light"] { color-scheme: light; }
+
+input:-webkit-autofill,
+input:-webkit-autofill:hover,
+input:-webkit-autofill:focus,
+textarea:-webkit-autofill,
+textarea:-webkit-autofill:hover,
+textarea:-webkit-autofill:focus {
+  -webkit-text-fill-color: var(--ink) !important;
+  -webkit-box-shadow: 0 0 0 1000px var(--bg-input) inset !important;
+  box-shadow: 0 0 0 1000px var(--bg-input) inset !important;
+  caret-color: var(--ink) !important;
+  transition: background-color 99999s ease-in-out 0s;
+}
+
+.khr-input-shell input,
+.khr-input-shell textarea {
+  background-color: transparent !important;
+  color: var(--ink) !important;
+  caret-color: var(--ink);
+}
