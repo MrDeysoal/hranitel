@@ -571,27 +571,30 @@
     history: 'ЖУРНАЛ / ИСТОРИЯ ЗАПРОСОВ'
   };
 
-  function updateBadges() {
+function updateBadges() {
+    var inSp = function (spId) {
+      return state.activeSpaceId === 'all' || (spId || 'personal') === state.activeSpaceId;
+    };
     var activeQuests = state.quests.filter(function (q) {
-      return !(q.steps.length && q.steps.every(function (s) { return s.done; }));
+      return inSp(q.spaceId) && !(q.steps.length && q.steps.every(function (s) { return s.done; }));
     }).length;
-    var activeRem = state.reminders.filter(function (r) { return !r.done; }).length;
-    var scopedChatCount = state.activeSpaceId === 'all'
-      ? state.chat.length
-      : state.chat.filter(function (m) { return (m.spaceId || 'personal') === state.activeSpaceId; }).length;
+    var activeRem = state.reminders.filter(function (r) { return inSp(r.spaceId) && !r.done; }).length;
+    var scopedNotes = state.notes.filter(function (n) { return inSp(n.spaceId); }).length;
+    var scopedQuestsAll = state.quests.filter(function (q) { return inSp(q.spaceId); }).length;
+    var scopedChatCount = state.chat.filter(function (m) { return inSp(m.spaceId); }).length;
+    var scopedHistCount = state.history.filter(function (h) { return inSp(h.spaceId); }).length;
 
     if ($('badge-chat')) $('badge-chat').textContent = scopedChatCount;
     if ($('badge-quests')) $('badge-quests').textContent = activeQuests;
     if ($('badge-calendar')) $('badge-calendar').textContent = activeRem;
-    if ($('badge-knowledge')) $('badge-knowledge').textContent = state.notes.length;
-    if ($('badge-graph')) $('badge-graph').textContent = state.notes.length + state.quests.length;
-    if ($('badge-history')) $('badge-history').textContent = state.history.length;
+    if ($('badge-knowledge')) $('badge-knowledge').textContent = scopedNotes;
+    if ($('badge-graph')) $('badge-graph').textContent = scopedNotes + scopedQuestsAll;
+    if ($('badge-history')) $('badge-history').textContent = scopedHistCount;
 
     if ($('ai-status-label')) {
       $('ai-status-label').textContent = state.aiMode === 'groq' ? 'Groq ИИ' : 'Демо-режим';
     }
   }
-
   function go(tab) {
     if (!SUBTITLES[tab]) tab = 'home';
     activeTab = tab;
@@ -831,7 +834,7 @@
     if ($('btn-reset-demo')) {
       $('btn-reset-demo').onclick = function () {
         if (!confirm('Сбросить все квесты, заметки, календарь и XP к стартовым данным?')) return;
-        state = createDefaultState();
+        Object.assign(state, createDefaultState());
         timers = [];
         save(); saveTimers();
         applyTheme(state.theme);
