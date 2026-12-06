@@ -1,5 +1,5 @@
 /* =========================================================
-   ХРАНИТЕЛЬ — Часть 3: Ядро (app-core.js)
+   ХРАНИТЕЛЬ — Ядро (app-core.js)
    Хранилище, Уровни/XP, Темы, Пространства, Таймеры, Файлы
    ========================================================= */
 (function () {
@@ -182,7 +182,7 @@
 
   var state = loadState();
   var timers = loadTimers();
-  var activeTab = 'chat';
+  var activeTab = 'home';
   var renderers = {};
 
   function save() {
@@ -352,8 +352,10 @@
     state.activeSpaceId = spaceId || 'all';
     save();
     renderSpacesUI();
+    updateBadges();
     if (renderers[activeTab]) renderers[activeTab]();
-    if (renderers.topQuests) renderers.topQuests();
+    if (renderers.home) renderers.home();
+    if (renderers.chat && activeTab !== 'chat') renderers.chat();
   }
 
   function renderSpacesUI() {
@@ -362,7 +364,6 @@
       $('active-space-indicator').textContent = active.icon + ' ' + active.name;
     }
 
-    // 1. Сайдбар (ПК)
     var sb = $('sidebar-spaces');
     if (sb) {
       var items = [{ id: 'all', name: 'Все', icon: '🌐' }].concat(state.spaces);
@@ -378,7 +379,6 @@
       }).join('');
     }
 
-    // 2. Горизонтальные пилюли (для телефона и экрана Квестов)
     var pills = $('quests-space-pills');
     if (pills) {
       var pItems = [{ id: 'all', name: 'Все', icon: '🌐' }].concat(state.spaces);
@@ -393,18 +393,14 @@
       }).join('');
     }
 
-    // 3. Все выпадающие списки выбора пространства
     var optsHtml = state.spaces.map(function (sp) {
       return '<option value="' + esc(sp.id) + '">' + esc(sp.icon) + ' ' + esc(sp.name) + '</option>';
     }).join('');
     ['chat-target-space', 'sel-ev-space', 'sel-q-space', 'sel-n-space'].forEach(function (id) {
       var sel = $(id);
       if (!sel) return;
-      var prev = sel.value;
       sel.innerHTML = optsHtml;
-      if (prev && state.spaces.some(function (s) { return s.id === prev; })) {
-        sel.value = prev;
-      } else if (state.activeSpaceId !== 'all') {
+      if (state.activeSpaceId !== 'all' && state.spaces.some(function (s) { return s.id === state.activeSpaceId; })) {
         sel.value = state.activeSpaceId;
       }
     });
@@ -490,30 +486,21 @@
     timers.forEach(function (t) {
       if (t.paused || t.finished) return;
       var rem = Math.max(0, Math.ceil((t.endAt - now) / 1000));
-      if (rem !== t.remSec) {
-        t.remSec = rem;
-        changed = true;
-      }
+      if (rem !== t.remSec) { t.remSec = rem; changed = true; }
       if (!t.warned && t.totalSec >= 600 && rem <= 300 && rem > 0) {
-        t.warned = true;
-        changed = true;
+        t.warned = true; changed = true;
         toast('⚠️ Осталось 5 мин: ' + t.label);
         playChime(false);
         sendSysNotification('Хранитель — Скоро готово', 'Осталось 5 минут: ' + t.label);
       }
       if (rem <= 0 && !t.finished) {
-        t.finished = true;
-        t.paused = true;
-        changed = true;
+        t.finished = true; t.paused = true; changed = true;
         toast('🔔 Таймер завершён: ' + t.label);
         playChime(true);
         sendSysNotification('Хранитель — Время вышло!', t.label);
       }
     });
-    if (changed) {
-      saveTimers();
-      renderTimersBar();
-    }
+    if (changed) { saveTimers(); renderTimersBar(); }
   }
 
   function renderTimersBar() {
@@ -575,6 +562,7 @@
 
   /* ================= НАВИГАЦИЯ, БЕЙДЖИ И МОДАЛКИ ================= */
   var SUBTITLES = {
+    home: 'ГЛАВНАЯ / ОБЗОР',
     chat: 'ГЛАВНЫЙ ИНТЕРФЕЙС / ЧАТ',
     quests: 'ГЛАВНЫЙ ИНТЕРФЕЙС / КВЕСТЫ',
     calendar: 'ГЛАВНЫЙ ИНТЕРФЕЙС / КАЛЕНДАРЬ И НАПОМИНАНИЯ',
@@ -588,8 +576,11 @@
       return !(q.steps.length && q.steps.every(function (s) { return s.done; }));
     }).length;
     var activeRem = state.reminders.filter(function (r) { return !r.done; }).length;
+    var scopedChatCount = state.activeSpaceId === 'all'
+      ? state.chat.length
+      : state.chat.filter(function (m) { return (m.spaceId || 'personal') === state.activeSpaceId; }).length;
 
-    if ($('badge-chat')) $('badge-chat').textContent = state.chat.length;
+    if ($('badge-chat')) $('badge-chat').textContent = scopedChatCount;
     if ($('badge-quests')) $('badge-quests').textContent = activeQuests;
     if ($('badge-calendar')) $('badge-calendar').textContent = activeRem;
     if ($('badge-knowledge')) $('badge-knowledge').textContent = state.notes.length;
@@ -602,7 +593,7 @@
   }
 
   function go(tab) {
-    if (!SUBTITLES[tab]) tab = 'chat';
+    if (!SUBTITLES[tab]) tab = 'home';
     activeTab = tab;
     Object.keys(SUBTITLES).forEach(function (k) {
       var sec = $('view-' + k);
@@ -628,6 +619,41 @@
     });
   }
 
+  function openProfileModal() {
+    var info = getLevelInfo(state.xp);
+    var name = state.userName || 'Хранитель';
+    if ($('prof-avatar')) $('prof-avatar').textContent = name.trim().charAt(0).toUpperCase() || 'Х';
+    if ($('prof-lvl-title')) $('prof-lvl-title').textContent = 'Уровень ' + info.level + ' · ' + info.rank;
+    if ($('prof-xp-sub')) $('prof-xp-sub').textContent = info.current + ' / ' + info.need + ' XP (всего ' + state.xp + ' XP)';
+    if ($('prof-xp-bar')) $('prof-xp-bar').innerHTML = renderEnergyBarHTML(info.current, info.need, { small: true, hideLabel: true });
+    if ($('inp-prof-name')) $('inp-prof-name').value = name;
+
+    var doneQuests = state.quests.filter(function (q) { return q.steps.length && q.steps.every(function (s) { return s.done; }); }).length;
+    var doneSteps = state.quests.reduce(function (acc, q) { return acc + q.steps.filter(function (s) { return s.done; }).length; }, 0);
+    if ($('prof-stats')) {
+      $('prof-stats').innerHTML =
+        '<div><div class="text-base font-bold">' + doneQuests + '</div><div class="text-[11px]" style="color:var(--ink-muted);">Квестов</div></div>' +
+        '<div><div class="text-base font-bold">' + doneSteps + '</div><div class="text-[11px]" style="color:var(--ink-muted);">Шагов</div></div>' +
+        '<div><div class="text-base font-bold">' + state.notes.length + '</div><div class="text-[11px]" style="color:var(--ink-muted);">Заметок</div></div>';
+    }
+
+    var ranks = [
+      { min: 1, name: 'Новичок (1–2)' },
+      { min: 3, name: 'Следопыт (3–5)' },
+      { min: 6, name: 'Страж (6–9)' },
+      { min: 10, name: 'Хранитель (10–14)' },
+      { min: 15, name: 'Архитектор (15+)' }
+    ];
+    if ($('prof-ranks-list')) {
+      $('prof-ranks-list').innerHTML = ranks.map(function (r) {
+        var unlocked = info.level >= r.min;
+        var st = unlocked ? 'border-color:var(--border-strong);color:var(--accent-light);' : 'opacity:0.45;';
+        return '<span class="khr-pill !py-0.5 text-[11px]" style="' + st + '">' + (unlocked ? '✓ ' : '') + r.name + '</span>';
+      }).join('');
+    }
+    openModal('modal-profile');
+  }
+
   /* ================= ИНИЦИАЛИЗАЦИЯ СОБЫТИЙ ЯДРА ================= */
   function initCoreEvents() {
     document.addEventListener('click', function (e) {
@@ -641,11 +667,7 @@
       if (e.target.closest('[data-close-modal]')) { closeAllModals(); return; }
       if (e.target.classList && e.target.classList.contains('khr-modal-backdrop')) { closeAllModals(); return; }
 
-    if (e.target.closest('[data-open-profile]')) {
-        closeAllModals();
-        openProfileModal();
-        return;
-      }
+      if (e.target.closest('[data-open-profile]')) { closeAllModals(); openProfileModal(); return; }
       if (e.target.closest('[data-open-ai]')) {
         closeAllModals();
         if ($('sel-ai-mode')) $('sel-ai-mode').value = state.aiMode || 'groq';
@@ -653,16 +675,11 @@
         openModal('modal-ai');
         return;
       }
-      if (e.target.closest('[data-open-settings]')) {
-        closeAllModals();
-        openModal('modal-settings');
-        return;
-      }
+      if (e.target.closest('[data-open-settings]')) { closeAllModals(); openModal('modal-settings'); return; }
 
       var pickSp = e.target.closest('[data-pick-space]');
       if (pickSp) { setActiveSpace(pickSp.dataset.pickSpace); return; }
 
-      // Таймеры: пауза / сброс / удаление
       var tToggle = e.target.closest('[data-tmr-toggle]');
       if (tToggle) {
         var t = timers.find(function (x) { return x.id === tToggle.dataset.tmrToggle; });
@@ -686,7 +703,6 @@
         return;
       }
 
-      // Действия в модалке пространств
       var spOpen = e.target.closest('[data-sp-open]');
       if (spOpen) { setActiveSpace(spOpen.dataset.spOpen); closeAllModals(); return; }
 
@@ -729,12 +745,8 @@
 
     if ($('btn-open-spaces')) $('btn-open-spaces').onclick = function () { openModal('modal-spaces'); };
     if ($('btn-mobile-more')) $('btn-mobile-more').onclick = function () { openModal('modal-more'); };
-    if ($('btn-mobile-lvl')) $('btn-mobile-lvl').onclick = function () {
-      var info = getLevelInfo(state.xp);
-      toast('🛡️ Уровень ' + info.level + ' (' + info.rank + ') · ' + info.current + '/' + info.need + ' XP');
-    };
+    if ($('btn-mobile-lvl')) $('btn-mobile-lvl').onclick = openProfileModal;
     if ($('btn-more-spaces')) $('btn-more-spaces').onclick = function () { closeAllModals(); openModal('modal-spaces'); };
-
     if ($('btn-space-cancel-edit')) $('btn-space-cancel-edit').onclick = resetSpaceForm;
 
     if ($('form-new-space')) {
@@ -755,57 +767,16 @@
           state.spaces.push({ id: uid('sp'), name: name, icon: icon, members: members });
           toast('Создано пространство ' + icon + ' ' + name);
         }
-        save();
-        resetSpaceForm();
-        renderSpacesUI();
+        save(); resetSpaceForm(); renderSpacesUI();
         if (renderers[activeTab]) renderers[activeTab]();
       };
     }
-
-   function openProfileModal() {
-      var info = getLevelInfo(state.xp);
-      var name = state.userName || 'Хранитель';
-      if ($('prof-avatar')) $('prof-avatar').textContent = name.trim().charAt(0).toUpperCase() || 'Х';
-      if ($('prof-lvl-title')) $('prof-lvl-title').textContent = 'Уровень ' + info.level + ' · ' + info.rank;
-      if ($('prof-xp-sub')) $('prof-xp-sub').textContent = info.current + ' / ' + info.need + ' XP (всего ' + state.xp + ' XP)';
-      if ($('prof-xp-bar')) $('prof-xp-bar').innerHTML = renderEnergyBarHTML(info.current, info.need, { small: true, hideLabel: true });
-      if ($('inp-prof-name')) $('inp-prof-name').value = name;
-
-      var doneQuests = state.quests.filter(function (q) { return q.steps.length && q.steps.every(function (s) { return s.done; }); }).length;
-      var doneSteps = state.quests.reduce(function (acc, q) { return acc + q.steps.filter(function (s) { return s.done; }).length; }, 0);
-      if ($('prof-stats')) {
-        $('prof-stats').innerHTML =
-          '<div><div class="text-base font-bold">' + doneQuests + '</div><div class="text-[11px]" style="color:var(--ink-muted);">Квестов</div></div>' +
-          '<div><div class="text-base font-bold">' + doneSteps + '</div><div class="text-[11px]" style="color:var(--ink-muted);">Шагов</div></div>' +
-          '<div><div class="text-base font-bold">' + state.notes.length + '</div><div class="text-[11px]" style="color:var(--ink-muted);">Заметок</div></div>';
-      }
-
-      var ranks = [
-        { min: 1, name: 'Новичок (1–2)' },
-        { min: 3, name: 'Следопыт (3–5)' },
-        { min: 6, name: 'Страж (6–9)' },
-        { min: 10, name: 'Хранитель (10–14)' },
-        { min: 15, name: 'Архитектор (15+)' }
-      ];
-      if ($('prof-ranks-list')) {
-        $('prof-ranks-list').innerHTML = ranks.map(function (r) {
-          var unlocked = info.level >= r.min;
-          var st = unlocked ? 'border-color:var(--border-strong);color:var(--accent-light);' : 'opacity:0.45;';
-          return '<span class="khr-pill !py-0.5 text-[11px]" style="' + st + '">' + (unlocked ? '✓ ' : '') + r.name + '</span>';
-        }).join('');
-      }
-      openModal('modal-profile');
-    }
-
-    if ($('btn-mobile-lvl')) $('btn-mobile-lvl').onclick = openProfileModal;
 
     if ($('form-profile')) {
       $('form-profile').onsubmit = function (e) {
         e.preventDefault();
         state.userName = $('inp-prof-name').value.trim() || 'Хранитель';
-        save();
-        renderProfileAndXp();
-        closeAllModals();
+        save(); renderProfileAndXp(); closeAllModals();
         toast('Профиль обновлён ✓');
       };
     }
@@ -814,9 +785,7 @@
       $('form-ai').onsubmit = function (e) {
         e.preventDefault();
         state.aiMode = $('sel-ai-mode').value === 'demo' ? 'demo' : 'groq';
-        save();
-        updateBadges();
-        closeAllModals();
+        save(); updateBadges(); closeAllModals();
         toast(state.aiMode === 'groq' ? '🤖 Включён Groq ИИ' : '✨ Включён автономный Демо-режим');
       };
     }
@@ -831,11 +800,7 @@
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ max_tokens: 16, messages: [{ role: 'user', content: 'Ответь одним словом: ОК' }] })
           });
-          if (res.ok) {
-            if (out) out.textContent = '✅ Groq ИИ отвечает стабильно';
-          } else {
-            if (out) out.textContent = '⚠️ Сервер вернул HTTP ' + res.status;
-          }
+          if (out) out.textContent = res.ok ? '✅ Groq ИИ отвечает стабильно' : ('⚠️ Сервер вернул HTTP ' + res.status);
         } catch (err) {
           if (out) out.textContent = '❌ Нет связи с /api/chat (переключитесь на Демо)';
         }
@@ -874,13 +839,12 @@
         renderSpacesUI();
         renderTimersBar();
         updateBadges();
-        go('chat');
+        go('home');
         closeAllModals();
         toast('Стартовые данные восстановлены');
       };
     }
 
-    // Проверка ссылки #space=...
     if (location.hash && location.hash.indexOf('#space=') === 0) {
       var target = decodeURIComponent(location.hash.slice(7));
       if (state.spaces.some(function (s) { return s.id === target; })) {
@@ -929,7 +893,7 @@
       renderSpacesUI();
       updateBadges();
       if (renderers[activeTab]) renderers[activeTab]();
-      if (renderers.topQuests) renderers.topQuests();
+      if (renderers.home && activeTab !== 'home') renderers.home();
     }
   };
 
