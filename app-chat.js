@@ -147,7 +147,7 @@
     K.toast('📎 Прикреплено файлов: ' + arr.length);
   }
 
-  /* ================= СИСТЕМНЫЙ ПРОМПТ И GROQ API ================= */
+ /* ================= СИСТЕМНЫЙ ПРОМПТ И GROQ API ================= */
   function buildSystemPrompt() {
     var targetSp = K.getSpace($('chat-target-space') ?$('chat-target-space').value : K.state.activeSpaceId);
     var mem = [];
@@ -162,13 +162,13 @@
 
     return [
       'Ты — «Хранитель», персональная ИИ-память и умный помощник. Сегодня: ' + K.todayISO() + '. Активное пространство: ' + targetSp.name + '.',
-      'ПРАВИЛА:',
-      '1) ПОДКВЕСТЫ И ТОЧНОСТЬ: В шагах квеста давай конкретные цифры/граммовки и разбивай составные пункты (продукты, материалы, чек-листы) в массив "substeps".',
-      '2) ТАЙМЕРЫ: Если шаг длится определённое время (варить 15 мин, мариновать 30 мин, фокус 25 мин), укажи число минут в "timerMin".',
-      '3) КАЛЕНДАРЬ: Если пользователь просит напомнить про дату, ДР, встречу или дедлайн — верни "action":"reminder" и объект "reminder":{"title":"...","date":"YYYY-MM-DD","time":"10:00","warnDays":3}.',
-      '4) НЕ ПЛОДИ КВЕСТЫ: При уточнении текущего квеста используй "update_quest" или "update_step". При обычном разговоре — "chat". При загрузке файлов без цели — "note".',
-      '5) В конце ответа строго внутри <hranitel_data>...</hranitel_data> (без markdown-обёртки ```) верни валидный JSON:',
-      '{"action":"quest|update_quest|update_step|reminder|note|chat","title":"Коротко до 50 симв.","category":"Личное|Семья|Работа|Учёба","deadline":"Сегодня","summary":"Суть в 1 предложении","tags":["тег1","тег2"],"reminder":{"title":"","date":"YYYY-MM-DD","time":"10:00","warnDays":3},"steps":[{"text":"Шаг с глагола","details":"Конкретная инструкция","timerMin":0,"substeps":["Подпункт 1","Подпункт 2"]}],"questions":["Быстрый ответ 1","Быстрый ответ 2"]}',
+      'ОБЯЗАТЕЛЬНЫЙ ФОРМАТ ОТВЕТА:',
+      '1) СНАЧАЛА напиши 2–3 коротких живых предложения на русском (обычным текстом, БЕЗ JSON и БЕЗ тегов). Никогда не начинай ответ с <hranitel_data>.',
+      '2) ВЫБОР ACTION: если просят рецепт, план, инструкцию или цель по шагам — ВСЕГДА ставь "action":"quest" (никогда не ставь "chat", если заполняешь steps!). Для дат и ДР — "action":"reminder". Для файлов/конспектов — "action":"note". Для уточнения текущего квеста — "update_quest" или "update_step".',
+      '3) КОМПАКТНОСТЬ JSON (чтобы не обрезался): делай 3–6 лаконичных шагов; в "substeps" максимум 6 коротких пунктов; поле "reminder" добавляй только при action:"reminder".',
+      '4) ТАЙМЕРЫ: если шаг длится по времени (варить 20 мин, мариновать 30 мин), пиши число минут в "timerMin".',
+      '5) В самом конце строго внутри <hranitel_data>...</hranitel_data> (без ```json) верни валидный компактный JSON:',
+      '{"action":"quest|update_quest|update_step|reminder|note|chat","title":"Коротко до 48 симв.","category":"Личное|Семья|Работа|Учёба","deadline":"Сегодня","summary":"Суть в 1 предложении","tags":["тег1","тег2"],"steps":[{"text":"Шаг с глагола","details":"Короткая инструкция","timerMin":0,"substeps":["Пункт 1","Пункт 2"]}],"questions":["Быстрый ответ 1","Быстрый ответ 2"]}',
       mem.length ? ('\nКОНТЕКСТ:\n' + mem.join('\n\n')) : ''
     ].join('\n');
   }
@@ -176,12 +176,13 @@
   async function requestGroq(promptText) {
     var recent = K.state.chat
       .filter(function (m) { return m.role === 'user' || m.role === 'bot'; })
-      .slice(-8)
+      .slice(-6)
       .map(function (m) {
         return { role: m.role === 'bot' ? 'assistant' : 'user', content: m.role === 'bot' ? m.displayText : m.text };
       });
 
     var payload = {
+      max_tokens: 1800,
       messages: [{ role: 'system', content: buildSystemPrompt() }].concat(recent).concat([{ role: 'user', content: promptText }])
     };
 
@@ -199,59 +200,149 @@
     return raw;
   }
 
-  function parseAiReply(raw, userText, curFiles) {
-    var clean = String(raw || '').replace(/<think>[\s\S]*?<\/think>/gi, '').trim();
-    var m = clean.match(/<hranitel_data>([\s\S]*?)<\/hranitel_data>/i);
-    var display = clean
-      .replace(/<hranitel_data>[\s\S]*?<\/hranitel_data>/gi, '')
-      .replace(/<hranitel_data>[\s\S]*$/gi, '')
-      .trim();
-
-    if (m && m[1]) {
-      try {
-        var p = JSON.parse(m[1].replace(/```json|```/gi, '').trim());
-        if (p && typeof p === 'object') {
-          var steps = normSteps(p.steps || []);
-          var allowed = ['quest', 'update_quest', 'update_step', 'reminder', 'note', 'chat'];
-          var act = allowed.indexOf(String(p.action || '').toLowerCase()) !== -1
-            ? String(p.action).toLowerCase()
-            : (steps.length ? 'quest' : 'chat');
-          return {
-            displayText: display || String(p.summary || 'Готово!'),
-            meta: {
-              action: act,
-              title: String(p.title || userText || 'Запись').trim().slice(0, 56),
-              category: String(p.category || '').trim(),
-              deadline: String(p.deadline || '').trim(),
-              summary: String(p.summary || display).trim().slice(0, 220),
-              tags: Array.isArray(p.tags) && p.tags.length
-                ? p.tags.map(function (t) { return String(t).replace(/^#/, '').trim(); }).filter(Boolean).slice(0, 5)
-                : ['Хранитель'],
-              reminder: p.reminder && p.reminder.date ? p.reminder : null,
-              steps: steps.slice(0, 10),
-              questions: Array.isArray(p.questions) ? p.questions.map(String).filter(Boolean).slice(0, 3) : []
-            }
-          };
+  function extractCompleteObjects(arrText) {
+    var out = [], depth = 0, inStr = false, escNext = false, start = -1;
+    for (var i = 0; i < arrText.length; i++) {
+      var ch = arrText[i];
+      if (escNext) { escNext = false; continue; }
+      if (inStr) {
+        if (ch === '\\') escNext = true;
+        else if (ch === '"') inStr = false;
+        continue;
+      }
+      if (ch === '"') { inStr = true; continue; }
+      if (ch === '{') {
+        if (depth === 0) start = i;
+        depth++;
+      } else if (ch === '}') {
+        depth--;
+        if (depth === 0 && start !== -1) {
+          try { out.push(JSON.parse(arrText.slice(start, i + 1))); } catch (e) {}
+          start = -1;
         }
-      } catch (e) {}
+      }
+    }
+    return out;
+  }
+
+  function tryParseOrRecoverJson(chunk) {
+    var txt = String(chunk || '').replace(/```json|```/gi, '').trim();
+    var firstBrace = txt.indexOf('{');
+    if (firstBrace === -1) return null;
+    txt = txt.slice(firstBrace);
+
+    var lastBrace = txt.lastIndexOf('}');
+    if (lastBrace !== -1) {
+      try { return JSON.parse(txt.slice(0, lastBrace + 1)); } catch (e) {}
     }
 
+    // Восстановление оборванного JSON (если модель не дописала до конца)
+    var pickStr = function (key) {
+      var r = new RegExp('"' + key + '"\\s*:\\s*"((?:[^"\\\\]|\\\\.)*)"');
+      var hit = txt.match(r);
+      return hit ? hit[1].replace(/\\"/g, '"').replace(/\\n/g, ' ').trim() : '';
+    };
+    var stepsIdx = txt.search(/"steps"\s*:\s*\[/);
+    var recoveredSteps = stepsIdx !== -1 ? extractCompleteObjects(txt.slice(stepsIdx)) : [];
+    var recoveredTitle = pickStr('title');
+    var recoveredSummary = pickStr('summary');
+
+    if (!recoveredTitle && !recoveredSummary && !recoveredSteps.length) return null;
     return {
-      displayText: display || clean,
+      action: pickStr('action') || (recoveredSteps.length ? 'quest' : 'chat'),
+      title: recoveredTitle,
+      category: pickStr('category'),
+      deadline: pickStr('deadline'),
+      summary: recoveredSummary,
+      tags: [],
+      reminder: null,
+      steps: recoveredSteps,
+      questions: []
+    };
+  }
+
+  function parseAiReply(raw, userText, curFiles) {
+    var clean = String(raw || '').replace(/<think>[\s\S]*?<\/think>/gi, '').trim();
+    var dataChunk = '';
+    var display = '';
+
+    var tagIdx = clean.search(/<hranitel_data>/i);
+    if (tagIdx !== -1) {
+      display = clean.slice(0, tagIdx).trim();
+      dataChunk = clean.slice(tagIdx)
+        .replace(/^<hranitel_data>/i, '')
+        .replace(/<\/hranitel_data>[\s\S]*$/i, '')
+        .trim();
+    } else if (/^\s*\{[\s\S]*"action"\s*:/.test(clean)) {
+      display = '';
+      dataChunk = clean;
+    } else {
+      var jsonStart = clean.search(/\{\s*"action"\s*:/);
+      if (jsonStart !== -1) {
+        display = clean.slice(0, jsonStart).trim();
+        dataChunk = clean.slice(jsonStart).trim();
+      } else {
+        display = clean;
+      }
+    }
+
+    var p = dataChunk ? tryParseOrRecoverJson(dataChunk) : null;
+    if (p && typeof p === 'object') {
+      var steps = normSteps(p.steps || []);
+      var allowed = ['quest', 'update_quest', 'update_step', 'reminder', 'note', 'chat'];
+      var act = allowed.indexOf(String(p.action || '').toLowerCase()) !== -1
+        ? String(p.action).toLowerCase()
+        : (steps.length ? 'quest' : 'chat');
+
+      // Если есть шаги, а ИИ ошибочно поставил "chat" — автоматически делаем квестом
+      if (steps.length && act === 'chat') {
+        act = stepContext ? 'update_step' : 'quest';
+      }
+
+      var title = String(p.title || userText || 'Запись').trim().slice(0, 56);
+      var summary = String(p.summary || display || '').trim().slice(0, 220);
+      var safeDisplay = display || summary || (steps.length
+        ? ('Готово! Собрал квест «' + title + '» (' + steps.length + ' шагов) и добавил его в раздел Квесты.')
+        : 'Готово! Информация обработана.');
+
+      var hasValidReminder = p.reminder && p.reminder.date && /^\d{4}-\d{2}-\d{2}$/.test(String(p.reminder.date));
+
+      return {
+        displayText: safeDisplay,
+        meta: {
+          action: act,
+          title: title,
+          category: String(p.category || '').trim(),
+          deadline: String(p.deadline || '').trim(),
+          summary: summary || safeDisplay.slice(0, 200),
+          tags: Array.isArray(p.tags) && p.tags.length
+            ? p.tags.map(function (t) { return String(t).replace(/^#/, '').trim(); }).filter(Boolean).slice(0, 5)
+            : ['Хранитель'],
+          reminder: hasValidReminder ? p.reminder : null,
+          steps: steps.slice(0, 10),
+          questions: Array.isArray(p.questions) ? p.questions.map(String).filter(Boolean).slice(0, 3) : []
+        }
+      };
+    }
+
+    var fallbackText = display.replace(/<hranitel_data>[\s\S]*$/gi, '').trim() ||
+      'Ответ ИИ оборвался на полуслове. Попробуйте отправить запрос чуть короче или нажмите «Начать новый диалог».';
+
+    return {
+      displayText: fallbackText,
       meta: {
         action: (curFiles && curFiles.length) ? 'note' : 'chat',
         title: (userText || 'Заметка').slice(0, 52),
         category: '',
         deadline: '',
-        summary: (display || clean).slice(0, 200),
+        summary: fallbackText.slice(0, 200),
         tags: ['Заметка'],
         reminder: null,
         steps: [],
-        questions: ['Разбей это в квест по шагам', 'Сохрани как заметку']
+        questions: ['Сделай из этого квест по шагам', 'Ответь короче']
       }
     };
   }
-
   /* ================= АВТОНОМНЫЙ ДЕМО-РЕЖИМ ================= */
   function buildDemoReply(userText, curFiles) {
     if (stepContext) {
